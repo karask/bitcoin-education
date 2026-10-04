@@ -1,0 +1,38 @@
+.lesson-previous {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  padding: 5px 0;
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.lesson-previous:hover { text-decoration: underline; text-underline-offset: 4px; }
+.lesson-previous svg { flex-shrink: 0; }
+.lesson-connections { margin: 32px 0 24px; border-top: 1px solid var(--line); }
+.lesson-next { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 25px 0; }
+.lesson-next > div, .lesson-related > div { min-width: 0; }
+.lesson-next h2 { margin: 8px 0; font-size: 21px; font-weight: 500; line-height: 1.35; }
+.lesson-connections p { max-width: 680px; margin: 0; font-size: 14px; line-height: 1.75; color: var(--secondary); }
+.lesson-connections a { flex-shrink: 0; min-height: 44px; font-size: 13px; text-align: left; }
+.lesson-connections a svg { flex-shrink: 0; }
+.lesson-related { display: flex; align-items: center; gap: 18px; padding: 22px; background: var(--inset); border-radius: 10px; }
+.lesson-related > svg { color: var(--accent); flex-shrink: 0; }
+.lesson-related > div { flex: 1; }
+.lesson-related h3 { margin: 7px 0; font-size: 16px; font-weight: 500; line-height: 1.45; }
+.lesson-related p { font-size: 13px; }
+@media (max-width: 900px) {
+  .lesson-next { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .lesson-related { flex-wrap: wrap; align-items: flex-start; }
+  .lesson-related > div { flex-basis: calc(100% - 38px); }
+  .lesson-related > a { margin-left: 38px; }
+}
+@media (max-width: 500px) {
+  .lesson-previous { min-height: 44px; }
+  .lesson-next h2 { font-size: 20px; }
+  .lesson-related { padding: 18px; gap: 12px; }
+  .lesson-related > div { flex-basis: calc(100% - 32px); }
+  .lesson-related > a { margin-left: 0; }
+  .lesson-connections a { max-width: 100%; }
+}

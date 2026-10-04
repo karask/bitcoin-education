@@ -8,12 +8,19 @@ UTXOs and outputs, with a field-by-field hex explorer and runnable Python.
 
 ## Learning path
 
-The base URL opens a welcome screen with four collapsed sidebar groups and four
-learning-path cards. Addresses contains the address lessons; Transactions contains
+The base URL opens a welcome screen with five collapsed sidebar groups and five
+learning-path cards. Cryptography covers mathematical foundations, keys, and ECDSA;
+Addresses contains the address lessons; Transactions contains
 UTXOs & coin selection, Anatomy, Signing, and Compare transaction types; Scripts contains
 Basic scripts execution and Timelocks; Network & Blocks contains propagation, block construction,
 mining, and confirmations. The logo returns home and collapses the groups. Existing
 lesson hashes keep working, and the seven-stage transaction path crosses these menus.
+
+Anatomy, Signing, and Script execution include prerequisite links and contextual
+next steps explaining how the same transaction moves between Transactions and
+Scripts. Script execution also links to the separate Timelocks example, whose
+return link resumes the selected transaction without replacing its draft or signed
+result. Scripts remains its own menu; Timelocks is an optional side lesson.
 
 Every transaction stage supports a fresh direct visit. Anatomy and Signing prepare
 an unsigned teaching draft; later stages sign the public example automatically, and
