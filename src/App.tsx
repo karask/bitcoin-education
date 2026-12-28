@@ -99,7 +99,7 @@ function StepTimeline({ current, select, disabled, steps }: { steps: readonly Le
       container.scrollLeft = active.offsetLeft - (container.clientWidth - active.offsetWidth) / 2;
     }
   }, [current]);
-  return <div ref={track} className="step-timeline" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(75px, 1fr))` }} aria-label="Address construction steps">{steps.map((step, index) =>
+  return <div ref={track} className="step-timeline" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(86px, 1fr))` }} aria-label="Address construction steps">{steps.map((step, index) =>
     <button key={step.id} className={`timeline-step ${index === current ? 'current' : ''} ${index < current ? 'passed' : ''}`} onClick={() => select(index)} disabled={disabled} aria-current={index === current ? 'step' : undefined} aria-label={`Step ${index + 1}: ${step.short}`}>
       <span className="timeline-track"><span className="step-number">{index < current ? <Check size={12} strokeWidth={2.5} /> : String(index + 1).padStart(2, '0')}</span><span className="step-line" /></span><span className="step-name">{step.short}</span>
     </button>)}</div>;
