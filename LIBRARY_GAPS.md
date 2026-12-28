@@ -99,10 +99,21 @@ Normal transaction lessons keep their existing output validation. Output byte
 annotations use the actual comparison lengths. `bitcoin_education.comparison`
 provides scenarios and ID experiments composed from the existing signers.
 
-The pinned bitcoin-utils 0.8.7 `_sign_input` low-S conversion can pad a small
-negated S integer to 32 bytes, creating nonminimal DER. The default comparison
-P2PKH payment exercises this case. Comparison signing re-encodes the same r/s
-values with `ecdsa.util.sigencode_der` before placing signatures in the
-transaction. This workaround is scoped to comparison signing; no curve math or
-signature verification is reimplemented. Every comparison input is checked by
-its existing execution tracer in the tests.
+## Workarounds for the pinned library
+
+**ECDSA signature encoding.** The bitcoin-utils 0.8.7 `_sign_input` low-S
+conversion pads a negated S integer to 32 bytes. About 1 in 500 signatures then
+has an unnecessary leading zero. That is not strict DER, so BIP66 makes the
+transaction invalid. `bitcoin_education.signatures.canonical_ecdsa_signature`
+re-encodes the same r and s values with `ecdsa.util.sigencode_der`. Every ECDSA
+signing path uses it: the transaction lessons, the comparison lab and Timelocks.
+Its source is part of the displayed Python, so copied examples need no project
+files for signing. No curve math or signature verification is reimplemented.
+`tests/test_signatures.py` covers amounts that trigger the padding for each
+spend type. The lasting fix belongs in the library.
+
+**SymPy.** bitcoin-utils imports SymPy only for `sympy.ntheory.sqrt_mod`. The
+browser runtime uses the small `public/python/compat/sympy` module instead,
+which computes the root with one `pow` because the secp256k1 field prime is
+3 modulo 4. The compat folder is on the module path only in the worker and the
+tests. A local `pip install bitcoin-utils` still installs and uses SymPy.

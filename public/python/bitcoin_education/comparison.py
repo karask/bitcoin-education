@@ -25,24 +25,6 @@ REVEALS = {
 }
 
 
-def canonical_ecdsa_signature(signature):
-    """Re-encode core's r/s integers without unnecessary leading zero bytes.
-
-    bitcoin-utils 0.8.7 pads a negated low-S integer to 32 bytes. If that
-    integer is small, its extra zero prefix violates strict DER. Preserve the
-    exact r and s values and sighash byte; no new signing or curve math occurs.
-    """
-    from ecdsa.util import sigencode_der
-    from ecdsa import SECP256k1
-    raw = bytes.fromhex(signature)
-    r_length = raw[3]
-    r = int.from_bytes(raw[4:4 + r_length], 'big')
-    s_length = raw[5 + r_length]
-    s = int.from_bytes(raw[6 + r_length:6 + r_length + s_length], 'big')
-    assert len(raw) == 7 + r_length + s_length
-    return (sigencode_der(r, s, SECP256k1.order) + raw[-1:]).hex()
-
-
 def trace_transaction_comparison(request, trace_transaction):
     network = request.get('network', 'mainnet')
     if network not in ('mainnet', 'testnet'):

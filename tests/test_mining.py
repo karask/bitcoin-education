@@ -33,11 +33,13 @@ class MiningTests(unittest.TestCase):
             expected_target = (bits & 0x7fffff) * 256 ** ((bits >> 24) - 3)
             self.assertEqual(int(data['target'], 16), expected_target)
             for row in data['attempts']:
-                raw = struct.pack('<I', 2) + bytes(32) + bytes.fromhex('11' * 32) + struct.pack('<III', 1700000000, bits, row['nonce'])
+                raw = struct.pack('<I', 0x20000000) + bytes(32) + bytes.fromhex('11' * 32) + struct.pack('<III', 1700000000, bits, row['nonce'])
                 digest = hashlib.sha256(hashlib.sha256(raw).digest()).digest()[::-1].hex()
                 self.assertEqual(digest, row['hash'])
                 self.assertEqual(row['success'], int(digest, 16) <= expected_target)
             self.assertEqual(data['header'], raw.hex())
+            # BIP34, BIP66 and BIP65 made versions 1 to 3 invalid.
+            self.assertGreaterEqual(int.from_bytes(bytes.fromhex(data['header'])[:4], 'little'), 4)
             namespace = {}
             exec(data['python'], namespace)
             self.assertEqual(namespace['header_hex'], data['header'])

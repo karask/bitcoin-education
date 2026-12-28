@@ -1,6 +1,7 @@
+import copy
 import json
 import unittest
-from test_signing import vectors, signed_request
+from test_signing import vectors
 from test_transactions import trace
 from test_p2pkh import adapter
 
@@ -21,16 +22,12 @@ class ExecutionTests(unittest.TestCase):
                     exec(result['python'], namespace)
                     self.assertEqual(namespace['result']['steps'], result['steps'])
 
-    def test_alternate_sighash_is_reported_as_unsupported_not_bad_signature(self):
-        request = signed_request()
-        request['transaction']['inputs'][0]['sighashType'] = 2
-        signed = trace(request)
-        execution = adapter.trace_execution(dict(execution=dict(
-            hex=signed['steps'][0]['hex'],
-            previousScript=signed['transaction']['previousScripts'][0],
-            inputIndex=0, experiment='original')))['execution']
-        self.assertEqual(execution['error']['code'], 'UNSUPPORTED_SIGHASH')
-        self.assertEqual(execution['steps'][-1]['instruction'], 'OP_CHECKSIG')
+    def test_all_legacy_modes_execute_and_respect_their_output_scope(self):
+        for request, mode, index, expected in sighash_requests():
+            with self.subTest(mode=mode, index=index, experiment=request['execution']['experiment']):
+                execution = adapter.trace_execution(request)['execution']
+                self.assertEqual(execution['success'], expected, execution['error'])
+                self.assertEqual(execution['sighash'], adapter.SIGHASH_NAMES[mode])
 
     def test_wrong_key_stops_at_equalverify(self):
         trace = vectors()[0]['trace']
@@ -39,8 +36,24 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(result['steps'][-1]['instruction'], 'OP_EQUALVERIFY')
 
 
+def sighash_requests():
+    """Every legacy mode on two inputs, before and after output 1 is edited."""
+    requests = []
+    for index in (0, 1):
+        for mode in adapter.SIGHASH_NAMES:
+            request = copy.deepcopy(vectors()[-1]['input'])
+            request['transaction']['inputs'][index]['sighashType'] = mode
+            signed = trace(request)
+            for experiment in ('original', 'output'):
+                execution = dict(hex=signed['steps'][0]['hex'], previousScript=signed['transaction']['previousScripts'][index],
+                                 inputIndex=index, experiment=experiment)
+                committed = mode & 31 == 1 or (mode & 31 == 3 and index == 0)
+                requests.append((dict(kind='execution', execution=execution), mode, index, experiment == 'original' or not committed))
+    return requests
+
+
 def wasm_vectors():
-    results = []
+    results = [dict(input=request, trace=json.loads(adapter.trace_lesson(json.dumps(request)))) for request, *_ in sighash_requests()]
     for vector in vectors():
         trace = vector['trace']
         for index, script in enumerate(trace['transaction']['previousScripts']):

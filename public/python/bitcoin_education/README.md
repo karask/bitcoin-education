@@ -17,7 +17,9 @@ for step in result["steps"]:
 
 This is not a general Bitcoin Script interpreter or a complete transaction,
 consensus, or policy validator. It supports only a two-push P2PKH `scriptSig`,
-the standard P2PKH locking script, and legacy `SIGHASH_ALL`. The caller must
+the standard P2PKH locking script, and the six legacy SIGHASH modes. SINGLE needs
+an output at the same index as the input. `sighash` names the mode, or is null
+when execution stops before CHECKSIG reads one. The caller must
 supply the previous output script; existence and unspent status are not checked.
 
 ## Legacy P2SH multisig execution

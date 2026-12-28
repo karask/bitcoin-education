@@ -11,9 +11,7 @@ PACKAGES = {
     'bitcoin-utils': '0.8.7',
     'base58check': '1.0.2',
     'ecdsa': '0.19.2',
-    'sympy': '1.14.0',
     'six': '1.17.0',
-    'mpmath': '1.4.1',
 }
 
 
@@ -53,6 +51,13 @@ def main():
         target.write_bytes(content)
         wheels.append({'package': name, 'version': version, 'path': f'wheels/{target.name}', 'sha256': digest, 'size': len(content)})
         print(f'Vendored {name} {version}: {len(content):,} bytes', flush=True)
+
+    # Vite copies this whole folder into dist, so drop wheels that are no longer pinned.
+    pinned = {Path(entry['path']).name for entry in wheels}
+    for file in (DEST / 'wheels').glob('*.whl'):
+        if file.name not in pinned:
+            file.unlink()
+            print(f'Removed unpinned {file.name}', flush=True)
 
     runtime_version = json.loads((source / 'package.json').read_text())['version']
     manifest = {'pyodideVersion': runtime_version, 'libraryVersion': PACKAGES['bitcoin-utils'], 'wheels': wheels}

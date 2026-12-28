@@ -10,7 +10,7 @@ remain in their npm packages or Python wheel distributions.
 - [TypeScript](https://github.com/microsoft/TypeScript): Apache License 2.0.
 - [Lucide](https://github.com/lucide-icons/lucide): ISC, with portions derived from Feather under MIT.
 - DM Sans and JetBrains Mono: SIL Open Font License 1.1; bundled through Fontsource.
-- base58check: MIT; ecdsa: MIT; SymPy: BSD; six: MIT; mpmath: BSD.
+- base58check: MIT; ecdsa: MIT; six: MIT.
 
 Fonts are bundled locally; no requests are sent to a font provider.
 
