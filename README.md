@@ -94,6 +94,9 @@ and shows the committed fields and actual library digest. Taproot adds DEFAULT. 
 the exact signing preimage. The native explorer shows
 ordered BIP143 byte fields, the three component hashes and their serialized
 inputs, and which components are zero by the selected SIGHASH rule.
+Every ECDSA signature is re-encoded as strict DER (BIP66) by `canonical_ecdsa_signature`,
+because the pinned library sometimes adds a zero byte that nodes reject. The helper
+is part of the displayed Python.
 Each 32-byte hex key must match its supplied previous lock. The public example
 uses scalar 1; use disposable learning keys, never funded wallet keys. Keys stay
 in memory and appear in the displayed/copied Python. Legacy supports both SEC
@@ -115,7 +118,7 @@ witness as stack data, then executes the implied P2PKH scriptCode using BIP143
 and the supplied previous amount. Its verdict includes the clean-stack check.
 Experiments change a public key, signature byte, or output on a separate copy;
 native also offers a wrong-amount experiment. Output edits respect the selected
-SIGHASH scope. Legacy P2PKH execution supports SIGHASH_ALL; P2SH supports six legacy modes, and the three SegWit v0 examples support six BIP143
+SIGHASH scope. P2PKH and P2SH support six legacy modes, and the three SegWit v0 examples support six BIP143
 modes including SINGLE without a corresponding output. Taproot supports seven
 modes and requires a matching SINGLE output. Compressed
 keys are a scope/default-policy restriction for the native tracer; low-S and
@@ -148,7 +151,7 @@ preimage/hash/script, and the final coinbase TXID. Omitting or skipping the
 native transaction leaves a legacy candidate when only legacy entries remain.
 Changing height or selection changes the coinbase TXID and committed root.
 Mining hashes an 80-byte header containing that root with a deliberately easy
-target. The previous hash and timestamp are illustrative, so the result is not
+target. The header version is `0x20000000` (BIP9 version bits with no signals set). The previous hash and timestamp are illustrative, so the result is not
 a valid block on the selected chain. Block relay and confirmations remain a
 separate simulation that assumes a valid block was found. Full block
 serialization and contextual validation are not implemented.
@@ -368,9 +371,12 @@ The interface includes links to the relevant BIPs for each lesson.
 | bitcoin-utils | 0.8.7 |
 | base58check | 1.0.2 |
 | ecdsa | 0.19.2 |
-| SymPy | 1.14.0 |
 | six | 1.17.0 |
-| mpmath | 1.4.1 |
+
+bitcoin-utils also declares SymPy, but uses it only for one modular square root.
+`public/python/compat/sympy` provides that function, so the browser does not download
+SymPy and mpmath. If a library update imports anything else from SymPy, both test
+suites fail with an import error.
 
 `scripts/prepare_runtime.py` copies Pyodide from the pinned npm package and
 downloads universal wheels from PyPI. It checks published SHA-256 digests and
@@ -416,9 +422,8 @@ integer arithmetic. They do not rewrite the fixed 1,000-sat reference fee or
 estimate current network fees. Exact transaction bytes and reproducible Python
 are available for every row.
 
-The comparison's ECDSA signatures are re-encoded with the existing `ecdsa` DER
-encoder to remove unnecessary zero padding from the pinned core library's low-S
-conversion. The signature integers and sighash are preserved. Tests independently
+The comparison signs through the same transaction lesson code, including its strict
+DER encoding. Tests independently
 parse CompactSize and wire sections, hash IDs, execute every input, replay the
 Python, check decimal fee rounding, and compare CPython with Pyodide results.
 

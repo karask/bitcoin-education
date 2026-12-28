@@ -2,7 +2,8 @@
 
 This is an educational evaluator, not a general Bitcoin Script interpreter or
 a complete transaction validator.  It accepts only a standard legacy P2PKH
-locking script, a two-push ``scriptSig``, and ``SIGHASH_ALL`` signatures.
+locking script and a two-push ``scriptSig``, with the six standard signature
+hash modes.
 """
 
 from __future__ import annotations
@@ -13,11 +14,12 @@ from typing import Any
 from ecdsa import BadSignatureError  # type: ignore
 from ecdsa.util import sigdecode_der  # type: ignore
 
-from bitcoinutils.constants import SIGHASH_ALL
+from bitcoinutils.constants import SIGHASH_SINGLE
 from bitcoinutils.keys import PublicKey
 from bitcoinutils.ripemd160 import ripemd160
 from bitcoinutils.script import Script, is_p2pkh
 from bitcoinutils.transactions import Transaction
+from bitcoin_education.p2sh import MODES
 
 
 def _stack_hex(stack: list[bytes]) -> list[str]:
@@ -33,7 +35,7 @@ def _result(
     return {
         "success": success,
         "script_type": "p2pkh",
-        "sighash": "SIGHASH_ALL",
+        "sighash": next((step["sighash"] for step in steps if "sighash" in step), None),
         "final_stack": _stack_hex(stack),
         "steps": steps,
         "error": error,
@@ -76,7 +78,9 @@ def trace_p2pkh_input(
     -----
     This helper does not check whether the previous output exists or is
     unspent, transaction values, locktime, policy, or any non-P2PKH script.
-    Only legacy ``SIGHASH_ALL`` signatures are supported.
+    ``sighash`` is None until CHECKSIG reads a supported signature hash byte.
+    Legacy SINGLE without a matching output is reported as unsupported: Bitcoin
+    signs the constant 1 there instead of a transaction digest.
     """
 
     steps: list[dict[str, Any]] = []
@@ -219,13 +223,19 @@ def trace_p2pkh_input(
                 steps.append(step)
                 return _failure("INVALID_SIGNATURE", step["error"], steps, stack)
             sighash = signature[-1]
-            if sighash != SIGHASH_ALL:
+            if sighash not in MODES:
                 step["stack_after"] = _stack_hex(stack)
-                step["error"] = "Only SIGHASH_ALL is supported by this educational evaluator."
+                step["error"] = "Use ALL, NONE, SINGLE, or an ANYONECANPAY variant."
+                steps.append(step)
+                return _failure("UNSUPPORTED_SIGHASH", step["error"], steps, stack)
+            step["sighash"] = MODES[sighash]
+            if sighash & 0x1F == SIGHASH_SINGLE and input_index >= len(transaction.outputs):
+                step["stack_after"] = _stack_hex(stack)
+                step["error"] = "Legacy SINGLE needs an output at the same index as this input."
                 steps.append(step)
                 return _failure("UNSUPPORTED_SIGHASH", step["error"], steps, stack)
             digest = transaction.get_transaction_digest(
-                input_index, previous_script_pubkey, SIGHASH_ALL
+                input_index, previous_script_pubkey, sighash
             )
             try:
                 public_key = PublicKey(public_key_bytes.hex())

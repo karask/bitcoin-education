@@ -31,7 +31,7 @@ before(async () => {
   }
   // Run the entire browser suite as if the core library had no learning package.
   py.runPython("import importlib.abc, sys\nclass NoLibraryLearning(importlib.abc.MetaPathFinder):\n    def find_spec(self, fullname, path=None, target=None):\n        if fullname == 'bitcoinutils.learning' or fullname.startswith('bitcoinutils.learning.'):\n            raise ModuleNotFoundError('Removed library learning package must not be imported')\nsys.meta_path.insert(0, NoLibraryLearning())");
-  py.runPython("import sys; sys.path.insert(0, '/app')");
+  py.runPython("import sys; sys.path[:0] = ['/app', '/app/compat']");
   adapter = py.pyimport('lesson_adapter');
   py.FS.writeFile('/app/education_runtime_vectors.py', await readFile(`${root}tests/education_runtime_vectors.py`, 'utf8'));
   educationVectors = py.pyimport('education_runtime_vectors');
@@ -141,6 +141,11 @@ test('candidate construction in WebAssembly matches CPython and feeds the mining
     } }))).mining;
     assert.equal(mining.header.slice(72, 136), result.candidate.merkle.root_internal);
   }
+});
+
+test('strict DER signatures and their traces match CPython in WebAssembly', () => {
+  const vectors = JSON.parse(execFileSync('python3', ['-c', "import sys,json;sys.path.insert(0,'tests');from test_signatures import wasm_vectors;print(json.dumps(wasm_vectors()))"], { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 }));
+  for (const vector of vectors) assert.deepEqual(JSON.parse(adapter.trace_lesson(JSON.stringify(vector.input))), vector.trace);
 });
 
 test('P2PKH execution and failure experiments match CPython in WebAssembly', () => {

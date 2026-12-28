@@ -67,7 +67,7 @@ class TestLearningP2pkh(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertEqual(result["error"]["code"], "EQUALVERIFY_FAILED")
 
-    def test_unsupported_sighash_is_explicit(self):
+    def test_result_reports_the_signature_hash_mode(self):
         signature = self.key.sign_input(
             self.tx, 0, self.previous_script, SIGHASH_NONE
         )
@@ -75,6 +75,22 @@ class TestLearningP2pkh(unittest.TestCase):
             [signature, self.key.get_public_key().to_hex()]
         )
         result = trace_p2pkh_input(self.tx, 0, self.previous_script)
+        self.assertTrue(result["success"])
+        self.assertEqual(result["sighash"], "SIGHASH_NONE")
+
+    def test_unsupported_sighash_is_explicit(self):
+        signature, public_key = self.tx.inputs[0].script_sig.get_script()
+        self.tx.inputs[0].script_sig = Script([signature[:-2] + "04", public_key])
+        result = trace_p2pkh_input(self.tx, 0, self.previous_script)
+        self.assertFalse(result["success"])
+        self.assertIsNone(result["sighash"])
+        self.assertEqual(result["error"]["code"], "UNSUPPORTED_SIGHASH")
+
+    def test_legacy_single_without_matching_output_is_unsupported(self):
+        signature, public_key = self.tx.inputs[0].script_sig.get_script()
+        self.tx.inputs.append(TxInput("22" * 32, 0))
+        self.tx.inputs[1].script_sig = Script([signature[:-2] + "03", public_key])
+        result = trace_p2pkh_input(self.tx, 1, self.previous_script)
         self.assertFalse(result["success"])
         self.assertEqual(result["error"]["code"], "UNSUPPORTED_SIGHASH")
 

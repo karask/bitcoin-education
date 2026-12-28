@@ -41,12 +41,12 @@ export function HomeScreen() {
         <div className="home-mini-path" aria-hidden="true"><span>Script</span><ArrowRight size={13} /><span>Stack</span><ArrowRight size={13} /><span>Result</span></div>
         <div className="home-path-cta">Run a spending script<ArrowRight size={16} /></div>
       </a>
-      <a className="home-path home-network" href="#blocks" aria-labelledby="home-network-title">
+      <a className="home-path home-network" href="#propagation" aria-labelledby="home-network-title">
         <div className="home-path-top"><span className="home-path-icon"><Network size={24} /></span><span className="home-path-tag">NETWORK & BLOCKS</span><ArrowRight className="home-card-arrow" size={19} /></div>
         <h3 id="home-network-title">How does everyone agree?</h3>
         <p>Explore modeled mempools and block relay. Select transactions, build a Merkle root, try mining, and watch confirmations grow.</p>
         <div className="home-mini-path" aria-hidden="true"><span>Relay</span><ArrowRight size={13} /><span>Mine</span><ArrowRight size={13} /><span>Confirm</span></div>
-        <div className="home-path-cta">Follow a block<ArrowRight size={16} /></div>
+        <div className="home-path-cta">Relay a transaction<ArrowRight size={16} /></div>
       </a>
     </section>
 
