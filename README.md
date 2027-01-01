@@ -388,8 +388,10 @@ Live nodes, wallets, and an editable Python console are outside this
 first milestone. Missing Bitcoin capabilities should be added to
 `python-bitcoin-utils`, not reimplemented in the website.
 
-Known browser limitation: this Pyodide release lacks `hashlib.pbkdf2_hmac`.
-Mnemonic-to-seed lessons need a library-owned fallback before they can run.
+This Pyodide release lacks `hashlib.pbkdf2_hmac`. `python-bitcoin-utils`
+master now provides a fallback, but the pinned bitcoin-utils 0.9.0 still
+calls that function directly. Mnemonic-to-seed and HD wallet lessons can
+run in the browser once the site moves to the next bitcoin-utils release.
 The P2PKH lesson does not use that function. Node RPC also requires a separately
 designed connection strategy; none is included here.
 
