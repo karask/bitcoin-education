@@ -1,25 +1,82 @@
-.execution-lesson { padding: 26px; margin: 24px 0; }
-.execution-lesson p { color: var(--muted); font-size: 13px; line-height: 1.8; }
-.execution-instructions { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0; }
-.execution-instructions button { padding: 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--inset); font: 12px 'JetBrains Mono', monospace; }
-.execution-instructions small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 7px; }
+.execution-lesson { padding: 18px 22px 22px; margin: 0 0 24px; }
+.execution-lesson p { color: var(--muted); font-size: 13px; line-height: 1.7; }
+.execution-setup { display: flex; flex-wrap: wrap; gap: 10px 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.execution-setup label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; font-size: 13px; color: var(--secondary); }
+.execution-setup select, .execution-setup input { padding: 7px 10px; font-size: 13px; }
+.execution-setup input { width: 90px; }
+
+/* The question, the current instruction and the result share one place, so the stack below does not move. */
+.execution-current { min-height: 121px; padding: 14px 0 12px; }
+.execution-current .output-kicker, .execution-mission .output-kicker { display: inline-flex; align-items: center; gap: 6px; }
+.execution-current h2 { margin: 6px 0 4px; font-size: 17px; font-weight: 500; line-height: 1.45; letter-spacing: 0; }
+.execution-current p { margin: 0; }
+.execution-verdict { margin-top: 8px; padding: 8px 14px; border-left: 3px solid var(--red); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--red) 7%, var(--surface)); font-size: 13px; }
+.execution-verdict strong { font-weight: 600; color: var(--red); }
+.execution-verdict.passed { border-color: var(--green); background: var(--green-soft); }
+.execution-verdict.passed strong { color: var(--green); }
+.execution-verdict p { display: inline; margin-left: 8px; color: var(--text); }
+.execution-verdict strong::after { content: '.'; }
+.execution-verdict em { font-style: normal; color: var(--secondary); }
+
+.execution-instructions { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.execution-instructions li { display: flex; }
+.execution-instructions button { padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--inset); color: var(--text); text-align: left; font: 12px 'JetBrains Mono', monospace; }
+.execution-instructions button:hover:not([aria-disabled]) { border-color: var(--accent); }
+.execution-instructions small { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; color: var(--muted); font: 11px 'DM Sans', sans-serif; }
+.execution-instructions .visited { background: var(--surface); border-color: var(--accent-line); }
 .execution-instructions .selected { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.execution-current h2 { font-size: 20px; font-weight: 500; line-height: 1.5; }
-.execution-stacks { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.execution-stack { padding: 20px; background: var(--inset); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
-.execution-stack h3 { font-size: 15px; font-weight: 500; }
-.execution-stack > div { min-height: 210px; display: flex; flex-direction: column; gap: 9px; padding: 16px 0; }
-.execution-stack code { display: block; padding: 13px; background: var(--surface); border: 1px solid var(--accent-line); border-radius: 6px; color: var(--accent); overflow-wrap: anywhere; font-size: 12px; }
-.execution-stack small { color: var(--muted); font-size: 12px; }
-.execution-digest { margin: 22px 0; }
+.execution-instructions .accepted { border-color: var(--green); color: var(--green); background: var(--green-soft); }
+.execution-instructions .failed { border-color: var(--red); color: var(--red); background: color-mix(in srgb, var(--red) 7%, var(--surface)); }
+.execution-instructions .failed small { color: var(--red); }
+.execution-instructions .unreached { border-style: dashed; background: transparent; color: var(--muted); cursor: default; }
+
+.execution-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 42px; margin: 12px 0; }
+.execution-controls .icon-button { padding: 9px; border: 1px solid var(--line); border-radius: 6px; }
+.execution-controls .primary-button[aria-disabled] { opacity: .5; cursor: default; }
+
+.execution-stacks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.execution-stack { padding: 12px 14px 14px; background: var(--inset); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.execution-stack h3 { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 9px; font-size: 13px; font-weight: 500; }
+.execution-stack h3 span { color: var(--muted); font-size: 12px; font-weight: 400; }
+.execution-stack ol { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.execution-stack li { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.execution-stack li.new { border-color: var(--accent); background: var(--accent-soft); }
+.execution-stack li.true { border-color: var(--green); background: var(--green-soft); }
+.execution-stack li.false { border-color: var(--red); background: color-mix(in srgb, var(--red) 7%, var(--surface)); }
+.execution-stack li.used { border-color: var(--accent-line); border-style: dashed; }
+.execution-stack li > div, .execution-stack summary { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; min-height: 38px; padding: 9px 12px; }
+.execution-stack summary { cursor: pointer; }
+.execution-stack strong { font-size: 13px; font-weight: 500; }
+.execution-stack code { color: var(--secondary); font-size: 12px; overflow-wrap: anywhere; }
+.execution-stack details > code { display: block; padding: 0 12px 4px; line-height: 1.7; }
+.execution-stack details > small { display: block; padding: 0 12px 10px; color: var(--muted); font-size: 12px; }
+
+.execution-mission { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; margin-top: 20px; padding: 16px 18px; border: 1px solid var(--accent-line); border-radius: 10px; background: var(--accent-soft); }
+.execution-mission.done { border-color: var(--green); background: var(--green-soft); }
+.execution-mission.done .output-kicker { color: var(--green); }
+.execution-mission > div:first-child { flex: 1 1 320px; }
+.execution-mission h3 { margin: 6px 0; font-size: 16px; font-weight: 500; line-height: 1.45; }
+.execution-mission p { margin: 0; color: var(--secondary); }
+.execution-mission-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; max-width: 420px; }
+.execution-mission summary { cursor: pointer; font-size: 13px; }
+.execution-mission details p { margin-top: 6px; }
+
+.execution-digest { margin: 16px 0 0; }
+.execution-digest h3 { margin: 0 0 6px; font-size: 14px; font-weight: 500; }
+.execution-digest summary { cursor: pointer; font-size: 13px; }
+.execution-digest > code { display: block; margin-top: 8px; }
 .execution-digest code { overflow-wrap: anywhere; font-size: 13px; }
 .execution-context { display: grid; gap: 12px; padding: 18px; margin: 20px 0; background: var(--inset); border: 1px solid var(--line); border-radius: 9px; }
 .execution-context span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
 .execution-context code { display: block; font-size: 12px; overflow-wrap: anywhere; }
 .execution-context strong { font-size: 13px; font-weight: 500; }
-.execution-verdict { margin: 20px 0; border-left: 3px solid var(--accent); padding: 16px; background: var(--accent-soft); }
-.execution-verdict.passed { border-color: var(--green); background: var(--green-soft); }
-@media(max-width:700px) { .execution-stacks { grid-template-columns: 1fr; } .execution-lesson { padding: 16px; } }
-
 .execution-digest table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .execution-digest th, .execution-digest td { padding: 10px; border-bottom: 1px solid var(--line); text-align: left; }
+@media (max-width: 700px) {
+  .execution-lesson { padding: 16px; }
+  .execution-setup label, .execution-setup select { width: 100%; }
+  .execution-instructions button { font-size: 11px; padding: 7px 8px; }
+  .execution-stacks { gap: 8px; }
+  .execution-stack { padding: 10px; }
+  .execution-stack li > div, .execution-stack summary { padding: 8px 9px; }
+}

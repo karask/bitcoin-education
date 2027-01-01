@@ -103,6 +103,17 @@ def trace_p2pkh(request_json):
             step['address'] = namespace['address']
         steps.append(step)
 
+    output_python = 'output_script = P2pkhAddress(\n    hash160=public_key_hash.hex()\n).to_script_pub_key()\noutput_bytes = output_script.to_bytes()'
+    exec(output_python, namespace)
+    output_bytes = namespace['output_bytes']
+    output = dict(id='output-script', hex=output_bytes.hex(), byteLength=len(output_bytes), python=output_python, fields=[
+        field('op-dup', 'OP_DUP', 0, 1, 'Copy the public key that the spender reveals, so one copy remains for the signature check.'),
+        field('op-hash160', 'OP_HASH160', 1, 2, 'Hash that copy using SHA-256 followed by RIPEMD-160, the same two steps as above.'),
+        field('push-hash', 'Push key hash', 2, 3, '0x14 pushes the next 20 bytes onto the stack.'),
+        field('hash160', 'Expected public-key hash', 3, 23, 'The same public-key hash encoded in the address. The network version and checksum are not stored here.'),
+        field('op-equalverify', 'OP_EQUALVERIFY', 23, 24, 'Stop unless the two hashes are equal. Only the matching public key gets past this point.'),
+        field('op-checksig', 'OP_CHECKSIG', 24, 25, 'Check the signature against the public key and the spending transaction.'),
+    ])
     preamble = (
         'from bitcoinutils.setup import setup\n'
         'from bitcoinutils.keys import PublicKey, P2pkhAddress\n'
@@ -115,7 +126,7 @@ def trace_p2pkh(request_json):
     return json.dumps({
         'network': network, 'compressed': compressed,
         'publicKey': public_key.hex(), 'address': namespace['address'],
-        'steps': steps, 'pythonPreamble': preamble,
+        'steps': steps, 'pythonPreamble': preamble, 'outputScript': output,
     })
 
 

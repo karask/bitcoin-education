@@ -122,7 +122,9 @@ class P2shTransactionTests(unittest.TestCase):
                     self.assertEqual(result['success'],succeeds,(index,mode,experiment,result['error']))
                     if experiment=='key': self.assertEqual(result['error']['code'],'SCRIPT_HASH_MISMATCH')
                     if experiment=='dummy': self.assertEqual(result['error']['code'],'NULLDUMMY')
-                    if experiment=='missing': self.assertEqual(result['error']['code'],'SIGNATURE_COUNT')
+                    if experiment=='missing':
+                        self.assertEqual(result['error']['code'],'SIGNATURE_COUNT')
+                        self.assertEqual(result['steps'][-1]['instruction'],'OP_CHECKMULTISIG')
 
     def test_candidate_selection_and_mining(self):
         signed=trace(request())

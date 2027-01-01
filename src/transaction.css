@@ -112,10 +112,6 @@
 
 .tx-sighash-compat { padding: 12px 14px; border-left: 2px solid var(--accent); background: var(--accent-soft); }
 
-
-.tx-spend-selector { display: grid; grid-template-columns: 1fr; align-items: center; gap: 14px 24px; padding: 22px; margin: 22px 0 30px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.tx-spend-selector p { margin: 7px 0 0; color: var(--secondary); font-size: 13px; line-height: 1.6; }
-.tx-spend-selector > small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
 .tx-spend-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
 .tx-spend-options button { display: grid; gap: 6px; padding: 14px 18px; text-align: left; background: var(--inset); border: 1px solid var(--line); border-radius: 8px; color: var(--text); cursor: pointer; }
 .tx-spend-options button strong { font-size: 13px; font-weight: 500; }
@@ -139,21 +135,42 @@
 .bip143-field-detail, .bip143-component { margin: 16px 0; padding: 16px; border: 1px solid var(--line); border-radius: 8px; }
 .bip143-explorer pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.8; }
 @media (max-width: 900px) {
-  .tx-spend-selector { grid-template-columns: 1fr; }
   .tx-spend-options button { flex: 1; }
 }
 @media (max-width: 500px) {
-  .tx-spend-selector { padding: 16px; }
   .tx-spend-options { grid-template-columns: 1fr; }
 }
 
 .tx-entry textarea { width: 100%; resize: vertical; font: 12px/1.8 'JetBrains Mono', monospace; overflow-wrap: anywhere; }
 
-.tx-source-context { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 24px; margin: 22px 0; border: 1px solid var(--accent-line); border-radius: 12px; background: var(--accent-soft); }
-.tx-source-context strong { display: block; margin: 8px 0; font-size: 17px; font-weight: 500; }
-.tx-source-context p { max-width: 680px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+/* One compact top for the seven journey lessons, so each lesson starts on the first screen. */
+.hero.hero-compact { min-height: 0; margin-bottom: 16px; }
+.hero.hero-compact h1 { font-size: 27px; letter-spacing: -.9px; margin: 10px 0 6px; line-height: 1.25; }
+.hero.hero-compact p { line-height: 1.6; }
+.hero.hero-compact .lesson-previous { margin-top: 0; padding: 0; letter-spacing: 0; }
+.transaction-lesson .tx-page-path { display: flex; flex-wrap: nowrap; gap: 6px; margin-bottom: 12px; overflow-x: auto; position: relative; scrollbar-width: none; }
+.transaction-lesson .tx-page-path a { flex: 1 0 auto; text-align: center; padding: 9px 10px; white-space: nowrap; }
+.tx-example { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin-bottom: 16px; }
+.tx-example-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 5px 14px; }
+.tx-example-line p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tx-example-line strong { font-weight: 500; color: var(--text); }
+.tx-example-line p span { margin-left: 10px; color: var(--muted); font-size: 12px; }
+.tx-example-line button { min-height: 32px; color: var(--accent); font-size: 13px; flex-shrink: 0; }
+.tx-example-line button[aria-expanded='true'] svg { transform: rotate(180deg); }
+.tx-example > div:last-child { padding: 4px 14px 14px; border-top: 1px solid var(--line); }
+.tx-example > div:last-child > p { font-size: 13px; line-height: 1.7; color: var(--muted); margin: 10px 0; }
+.tx-source-context { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 14px; margin: 0 0 16px; border: 1px solid var(--accent-line); border-radius: 8px; background: var(--accent-soft); }
+.tx-source-context strong { font-weight: 500; color: var(--text); }
+.tx-source-context p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
 .tx-source-context .segmented { flex-shrink: 0; }
 @media (max-width: 900px) { .tx-source-context { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 700px) {
+  .hero.hero-compact .hero-meta { flex-wrap: wrap; }
+  .hero.hero-compact h1 { font-size: 23px; letter-spacing: -.6px; }
+  .transaction-lesson .tx-page-path { margin-inline: -20px; padding-inline: 20px; }
+  .tx-example-line p span { display: block; margin-left: 0; }
+}
+@media (max-width: 440px) { .hero.hero-compact { min-height: 0; } .transaction-lesson .tx-page-path { margin-inline: -16px; padding-inline: 16px; } }
 
 .tx-funding-plan { border: 1px solid var(--line); background: var(--surface); padding: 18px 24px; margin-bottom: 22px; border-radius: 10px; }
 .tx-funding-plan > strong { font-size: 13px; font-weight: 500; }
