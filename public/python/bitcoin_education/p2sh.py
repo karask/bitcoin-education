@@ -125,13 +125,16 @@ def _trace_multisig_script(transaction, input_index, redeem, required, keys, sta
         steps.append(dict(phase=phase, instruction=instruction, stack_before=before,
                           stack_after=[value.hex() for value in stack], error=None, **extra))
 
-    if len(stack) != required + 1:
-        return fail('SIGNATURE_COUNT', f'This teaching example requires an empty dummy and exactly {required} signatures.')
-    signatures, dummy = list(stack[1:]), stack[0]
+    initial = list(stack)
     record(phase, f'OP_{required}', lambda: stack.append(bytes([required])))
     for key in keys:
         record(phase, 'PUSH_PUBLIC_KEY', lambda: stack.append(bytes.fromhex(key)))
     record(phase, 'OP_3', lambda: stack.append(b'\x03'))
+    if len(initial) != required + 1:
+        # Script counts its items only now: the pushes above succeed with any number of signatures.
+        record(phase, 'OP_CHECKMULTISIG', lambda: None)
+        return fail('SIGNATURE_COUNT', f'OP_CHECKMULTISIG needs an empty dummy and {required} {"signature" if required == 1 else "signatures"} here. The stack holds {max(0, len(initial) - 1)}.')
+    signatures, dummy = initial[1:], initial[0]
     checks = []
     next_key, valid = 0, True
     for signature_index, signature in enumerate(signatures):

@@ -24,8 +24,9 @@ result. Scripts remains its own menu; Timelocks is an optional side lesson.
 
 Every transaction stage supports a fresh direct visit. Anatomy and Signing prepare
 an unsigned teaching draft; later stages sign the public example automatically, and
-block stages build a teaching candidate. A visible context banner distinguishes the
-example from the learner's journey. Editing or explicitly building/signing creates
+block stages build a teaching candidate. One line names the current example and opens
+the other six. Once there is a draft, a second line says whether the page shows the
+example or the learner's journey. Editing or explicitly building/signing creates
 the learner context. Edited drafts require explicit signing before later stages.
 The source switch preserves each context's transaction, candidate settings, mining
 attempts, relay state, and confirmation depth in memory until the tab is reloaded.
@@ -56,7 +57,7 @@ Append a lesson fragment to `/bitcoin-education/`:
 | Fragment | Lesson |
 | --- | --- |
 | `#home` | Welcome screen and learning-path choices |
-| `#p2pkh` | SEC public key → HASH160 → Base58Check |
+| `#p2pkh` | SEC public key → HASH160 → Base58Check, and the output script it stands for |
 | `#p2sh` | Multisig redeem script → HASH160 → P2SH |
 | `#p2wpkh` | Compressed key → witness v0 program → Bech32 |
 | `#p2wsh` | Multisig witness script → SHA-256 → Bech32 |
@@ -111,7 +112,13 @@ check IDs and weight/vsize. Browser Python is compared with CPython.
 Script execution uses the project-local `bitcoin_education.trace_p2pkh_input`, `trace_p2sh_input`,
 `trace_p2wpkh_input`, `trace_p2wsh_input`, and `trace_nested_p2wpkh_input` inside the browser worker, built on the core
 `bitcoin-utils` APIs. Select an input and step through or play its instructions
-with before/after stacks and the CHECKSIG digest. Native execution loads the
+with before/after stacks and the CHECKSIG digest. Before a run, the lesson asks where
+the spend will stop; the answer is never scored and can be skipped. Every instruction
+stays listed, so a failed run also shows what was never reached. Stack items carry
+names such as “public key” or “hash of the public key” next to their bytes, and one
+mission per spend is checked against the instruction where Python really stopped.
+`src/executionPlan.ts` holds the instruction lists, names, and missions; its tests
+compare them with real traces for every experiment. Native execution loads the
 witness as stack data, then executes the implied P2PKH scriptCode using BIP143
 and the supplied previous amount. Its verdict includes the clean-stack check.
 Experiments change a public key, signature byte, or output on a separate copy;
@@ -186,7 +193,8 @@ historical constant-digest case.
 `bitcoin_education.trace_p2sh_input` traces the push-only scriptSig, the outer
 hash check, BIP16 stack restoration, and the multisig rule. CHECKMULTISIG shows
 signature-to-key attempts, permits skipped participant keys, and enforces an
-empty dummy (BIP147). Experiments alter the redeem script, a signature, an
+empty dummy (BIP147). A missing signature is only noticed there, when the opcode counts
+the stack. Experiments alter the redeem script, a signature, an
 output, signature order/count, or the dummy. The complete journey continues
 through modeled relay, candidate selection, the TXID tree, mining, and block
 confirmations. P2SH is a script-hash wrapper; multisig is this lesson's selected
@@ -404,8 +412,9 @@ its key and recovery paths. The UI explains this policy difference.
 
 Sizes, unlocking stacks, weight, virtual size and IDs come from signed Python
 transactions. Switch between serialized bytes and virtual size, inspect what
-is revealed, and flip a signature byte to compare independently calculated
-TXID/WTXID results. The edited signature is deliberately invalid. Fee quotes
+is revealed, and flip a signature byte in a legacy and a SegWit transaction side by
+side to compare independently calculated TXID/WTXID results. The edited signatures are
+deliberately invalid. Fee quotes
 use a user-chosen hypothetical rate and round up to whole satoshis with decimal
 integer arithmetic. They do not rewrite the fixed 1,000-sat reference fee or
 estimate current network fees. Exact transaction bytes and reproducible Python

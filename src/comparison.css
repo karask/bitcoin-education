@@ -57,7 +57,7 @@
 .comparison-data-grid span, .comparison-id-grid span { color: var(--muted); font-size: 12px; }
 .comparison-data-grid p { font-size: 13px; color: var(--secondary); line-height: 1.6; }
 .comparison-lab code { font-size: 12px; overflow-wrap: anywhere; word-break: break-all; line-height: 1.8; }
-.comparison-data-grid code, .comparison-id-grid code, .comparison-details > code, .comparison-details > div > code { display: block; }
+.comparison-data-grid code, .comparison-id, .comparison-details > code, .comparison-details > div > code { display: block; }
 .comparison-witness-item { margin-top: 13px; }
 .comparison-witness-item span { display: block; margin-bottom: 4px; }
 .comparison-details { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 18px; }
@@ -66,7 +66,11 @@
 .comparison-id-grid h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .comparison-id-grid .id-same { color: var(--green); }
 .comparison-id-grid .id-changed { color: var(--accent); }
-.comparison-id-grid code { margin: 5px 0 14px; }
+.comparison-id-grid p { font-size: 13px; color: var(--secondary); line-height: 1.7; margin: 0 0 14px; }
+.comparison-id-grid section { border-top: 1px solid var(--line); padding: 12px 0; }
+.comparison-id-grid section:last-child { padding-bottom: 0; }
+.comparison-id-grid h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 13px; }
+.comparison-id-grid small { display: block; margin-top: 4px; color: var(--muted); font: 12px 'JetBrains Mono', monospace; }
 .comparison-source { padding: 22px 26px; }
 .comparison-source h3 { font-size: 15px; }
 .comparison-source-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 22px; }

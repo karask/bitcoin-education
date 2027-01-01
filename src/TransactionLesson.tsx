@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Copy, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Copy, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type { LessonInput, Network, SpendType, TransactionDraft, TransactionImport, TransactionPage } from './types';
 import { topicFor } from './navigation';
 import { editedSession, newSession, preparationFor, type TransactionSource, type TransactionSession } from './transactionSession';
@@ -66,13 +66,42 @@ const SPEND_EXAMPLES: { type: SpendType; label: string; description: string }[] 
   { type: 'p2tr-script', label: 'Taproot scripts', description: 'Two or three spending alternatives' },
 ];
 
+// Short labels keep the whole path on one line; the title carries the lesson's full name.
+const STAGES: { id: TransactionPage | 'coins'; short: string }[] = [
+  { id: 'coins', short: 'Coins' }, { id: 'transaction', short: 'Anatomy' }, { id: 'signing', short: 'Signing' }, { id: 'execution', short: 'Execution' },
+  { id: 'propagation', short: 'Relay' }, { id: 'construction', short: 'Candidate' }, { id: 'mining', short: 'Mining' }, { id: 'blocks', short: 'Blocks' },
+];
+
+function StagePath({ page, visible }: { page: TransactionPage; visible: boolean }) {
+  const path = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // On a phone the path scrolls sideways: keep the current stage in view without moving the page.
+    const nav = path.current, current = nav?.querySelector<HTMLElement>('[aria-current]');
+    if (visible && nav && current) nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+  }, [page, visible]);
+  return <nav ref={path} className="tx-page-path" aria-label="Transaction learning path">{STAGES.map(({ id, short }, index) => <a key={id} href={`#${id}`} title={CATALOG[id].nav} aria-current={page === id ? 'page' : undefined}><span>0{index}</span>{short}</a>)}</nav>;
+}
+
 export function TransactionLesson({ runtime, page, visible, imported }: LessonProps) {
   const [spendType, setSpendType] = useState<SpendType>('p2pkh');
-  useEffect(() => { if (imported?.draft.spendType) setSpendType(imported.draft.spendType); }, [imported]);
+  const [choosing, setChoosing] = useState(false);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (imported?.draft.spendType) { setSpendType(imported.draft.spendType); setChoosing(false); } }, [imported]);
+  useEffect(() => { setChoosing(false); }, [page]);
+  const example = SPEND_EXAMPLES.find(item => item.type === spendType)!;
+  function choose(type: SpendType) {
+    if (type !== spendType) { runtime.invalidate(); setSpendType(type); }
+    setChoosing(false); changeButton.current?.focus();
+  }
   return <div className="transaction-lesson">
-    <section className="hero"><div className="hero-copy"><div className="hero-meta"><span className="chapter-tag">{topicFor(page)?.title.toUpperCase()} / 0{TRANSACTION_ORDER.indexOf(page) + 1}</span><span>{spendType === 'nested' ? 'P2SH-P2WPKH' : spendType === 'p2tr-script' ? 'P2TR · SCRIPT TREE' : spendType.toUpperCase()}</span></div><h1>{CATALOG[page].title}<br /><span>{CATALOG[page].accent}</span></h1><p>{CATALOG[page].description}</p>{(page === 'transaction' || page === 'signing' || page === 'execution') && <PreviousLesson page={page} />}</div></section>
-    <nav className="tx-page-path" aria-label="Transaction learning path"><a href="#coins"><span>00</span>UTXOs & coin selection</a>{TRANSACTION_ORDER.map((id, index) => <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}><span>0{index + 1}</span>{CATALOG[id].nav}</a>)}</nav>
-    <section className="tx-spend-selector" aria-label="Spend example"><div><span className="output-kicker">SPEND EXAMPLE</span><p>Follow the same journey with a different spending condition.</p></div><div className="tx-spend-options" role="group" aria-label="Choose spend example">{SPEND_EXAMPLES.map(item => <button key={item.type} type="button" aria-pressed={spendType === item.type} className={spendType === item.type ? 'selected' : ''} onClick={() => { if (item.type !== spendType) { runtime.invalidate(); setSpendType(item.type); } }}><strong>{item.label}</strong><span>{item.description}</span></button>)}</div><small>Each example keeps its own draft and results while this page is open.</small></section>
+    <section className="hero hero-compact"><div className="hero-copy"><div className="hero-meta"><span className="chapter-tag">{topicFor(page)?.title.toUpperCase()} / 0{TRANSACTION_ORDER.indexOf(page) + 1}</span>{(page === 'transaction' || page === 'signing' || page === 'execution') && <PreviousLesson page={page} />}</div><h1>{CATALOG[page].title} <span>{CATALOG[page].accent}</span></h1><p>{CATALOG[page].description}</p></div></section>
+    <StagePath page={page} visible={visible} />
+    <section className="tx-example" aria-label="Spend example">
+      <div className="tx-example-line"><p>Example: <strong>{example.label}</strong><span>{example.description}</span></p><button ref={changeButton} type="button" className="text-button" aria-expanded={choosing} aria-controls="tx-example-options" onClick={() => setChoosing(!choosing)}>{choosing ? 'Close' : 'Change'}<ChevronDown size={14} aria-hidden="true" /></button></div>
+      <div id="tx-example-options" hidden={!choosing}><p>Follow the same journey with a different spending condition. Each example keeps its own draft and results while this page is open.</p>
+        <div className="tx-spend-options" role="group" aria-label="Choose spend example">{SPEND_EXAMPLES.map(item => <button key={item.type} type="button" aria-pressed={spendType === item.type} className={spendType === item.type ? 'selected' : ''} onClick={() => choose(item.type)}><strong>{item.label}</strong><span>{item.description}</span></button>)}</div>
+        <p>Every example uses public learning keys and a fictional UTXO, and is prepared for you on each page. Editing it in Anatomy or Signing creates your own draft.</p></div>
+    </section>
     {SPEND_EXAMPLES.map(item => <div key={item.type} hidden={spendType !== item.type} data-spend-example={item.type}><SpendLesson imported={imported} runtime={runtime} page={page} visible={visible && spendType === item.type} spendType={item.type} /></div>)}
   </div>;
 }
@@ -170,10 +199,10 @@ function SpendLesson({ runtime, page, visible, spendType, imported }: LessonProp
   const sats = (amount: number) => amount.toLocaleString('en-US');
 
   return <div className="tx-spend-lesson">
-    <aside className="tx-source-context" aria-label="Transaction context">
-      <div><span className="output-kicker">{source === 'example' ? 'TEACHING EXAMPLE' : 'YOUR LEARNING JOURNEY'}</span><strong>{source === 'example' ? 'A ready-to-explore example.' : dirty ? 'Your draft, waiting to be signed.' : 'Following your transaction.'}</strong><p>{source === 'example' ? 'Public learning keys and a fictional UTXO. This lesson prepares the transaction it needs, so you can start here. Editing or building creates your own draft.' : 'Your edits and results carry across the seven stages. Switching to the example keeps this draft and its block context in memory.'}</p></div>
-      {sessions.journey.authored && <div className="segmented" role="group" aria-label="Choose transaction context"><button aria-pressed={source === 'example'} className={source === 'example' ? 'selected' : ''} onClick={() => switchSource('example')}>Teaching example</button><button aria-pressed={source === 'journey'} className={source === 'journey' ? 'selected' : ''} onClick={() => switchSource('journey')}>Your transaction</button></div>}
-    </aside>
+    {sessions.journey.authored && <aside className="tx-source-context" aria-label="Transaction context">
+      <p><strong>{source === 'example' ? 'You are viewing the teaching example.' : dirty ? 'Your draft, waiting to be signed.' : 'Following your transaction.'}</strong> {source === 'example' ? 'Your own draft is kept.' : 'Your edits and results carry across the seven stages.'}</p>
+      <div className="segmented" role="group" aria-label="Choose transaction context"><button aria-pressed={source === 'example'} className={source === 'example' ? 'selected' : ''} onClick={() => switchSource('example')}>Teaching example</button><button aria-pressed={source === 'journey'} className={source === 'journey' ? 'selected' : ''} onClick={() => switchSource('journey')}>Your transaction</button></div>
+    </aside>}
     {session.funding && source === 'journey' && <aside className="tx-funding-plan" aria-label="Coin selection budget"><strong>From UTXOs & coin selection · {session.funding.strategy}</strong><p>Budgeted {session.funding.estimatedFee.toLocaleString()} sats using an estimated signed size of {session.funding.estimatedVsize} vB at {session.funding.rate} sat/vB. {data?.signing ? 'Compare with the actual signed result below.' : 'The unsigned draft is smaller; signatures are included in the fee budget.'}</p>{data?.signing && <p data-testid="funding-signed-check">Actual signed size: <strong>{data.vsize} vB</strong> · fee: <strong>{data.fee.toLocaleString()} sats</strong> · fee rate: <strong>{(data.fee / data.vsize).toFixed(4)} sat/vB</strong>. {data.vsize <= session.funding.estimatedVsize ? 'The signed size fits the estimate.' : 'The signed size exceeds the estimate; revisit coin selection before using this fee budget.'}</p>}</aside>}
     {page === 'transaction' && <>
     <form className="tx-builder" onSubmit={(event) => { event.preventDefault(); build(); }}>

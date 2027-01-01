@@ -49,6 +49,19 @@ class P2pkhTests(unittest.TestCase):
             self.assertEqual(namespace['address_bytes'].hex(), result['steps'][6]['hex'])
             self.assertEqual(namespace['checksum_sha256'].hex(), result['steps'][4]['intermediate']['hex'])
 
+    def test_output_script_commits_to_the_same_hash_on_both_networks(self):
+        for network, compressed, address in VECTORS:
+            result = trace(network, compressed)
+            output, key_hash = result['outputScript'], result['steps'][2]['hex']
+            self.assertEqual(output['hex'], f'76a914{key_hash}88ac')
+            self.assertEqual(output['byteLength'], 25)
+            covered = [i for field in output['fields'] for i in range(field['start'], field['end'])]
+            self.assertEqual(covered, list(range(25)))
+            namespace = {}
+            exec('\n\n'.join([result['pythonPreamble'], *(step['python'] for step in result['steps']), output['python']]), namespace)
+            self.assertEqual(namespace['output_script'].to_hex(), output['hex'])
+            self.assertEqual(namespace['address'], address)
+
     def test_input_normalization(self):
         self.assertEqual(trace(public_key=' 0x' + PUBLIC_KEY.upper() + ' ')['address'], VECTORS[0][2])
         uncompressed = trace(compressed=False)['publicKey']

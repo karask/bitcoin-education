@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import type { Network, SighashPreview, SighashType, TaprootPath, TaprootTree, TransactionDraft, TransactionResult } from './types';
+import { useMemo, useState } from 'react';
+import type { LessonInput, Network, SighashPreview, SighashType, TaprootPath, TaprootTree, TransactionDraft, TransactionResult } from './types';
 import type { usePython } from './usePython';
 import { pathDefaults } from './taprootExamples';
 import './taproot.css';
-import './execution.css';
+import { ExecutionWalkthrough, useExecution, type Experiment } from './ExecutionWalkthrough';
+import { fullProgram, missionFor } from './executionPlan';
 
 type Input = TransactionDraft['inputs'][number];
 const pathNames: Record<TaprootPath, string> = { key: 'Key path · one signature', multisig: '2-of-3 co-signers', recovery: 'Recovery after 144 blocks', hashlock: 'Secret + signature' };
@@ -91,21 +92,31 @@ const explanations: Record<string, string> = {
 };
 export function TaprootExecution({ runtime, trace, network }: { runtime: ReturnType<typeof usePython>; trace: { hex: string; data: TransactionResult }; network: Network }) {
   const [index, setIndex] = useState(0), [experiment, setExperiment] = useState('original'), [age, setAge] = useState('144');
-  const [position, setPosition] = useState(0), [playing, setPlaying] = useState(false);
-  const { calculate } = runtime;
   const { data, hex } = trace;
-  const path = data.signing!.inputs[index].taprootPath!;
-  useEffect(() => {
-    setPosition(0); setPlaying(false);
-    calculate({ kind: 'execution', publicKey: '', network, compressed: true, execution: { hex, previousScript: data.previousScripts[index], previousScripts: data.previousScripts, amount: data.previousAmounts[index], amounts: data.previousAmounts, spendType: data.spendType, inputIndex: index, experiment, age: /^[0-9]{1,9}$/.test(age) ? Number(age) : -1 } });
-  }, [calculate, data, hex, network, index, experiment, age]);
-  const result = runtime.trace?.execution;
-  const step = result?.steps[position - 1];
-  const done = !!result && position >= result.steps.length;
-  useEffect(() => { if (!playing || !result || done) return; const timer = setTimeout(() => setPosition(p => p + 1), 1100); return () => clearTimeout(timer); }, [playing, result, done, position]);
-  const stack = (label: string, values: string[]) => <section className="execution-stack"><h3>{label}</h3><span className="output-kicker">TOP OF STACK</span><div>{[...values].reverse().map((v, i) => <code key={i}>{v || '(empty · false)'}</code>)}{!values.length && <p>Empty stack</p>}</div></section>;
-  return <section className="panel execution-lesson" aria-label="Taproot execution"><h2>{path === 'key' ? 'Verify the key-path signature' : 'Prove the leaf. Then satisfy it.'}</h2><p>{path === 'key' ? 'The witness has one signature. Verify it directly against the tweaked output key; there is no script to run.' : 'The control block proves that this output commits to the chosen script. Only then do its witness arguments enter Tapscript execution.'}</p><div className="mining-controls"><label>Input<select aria-label="Execution input" value={index} onChange={e => { setIndex(Number(e.target.value)); setExperiment('original'); }}>{data.previousScripts.map((_, i) => <option key={i} value={i}>Input {i + 1}</option>)}</select></label><label>Experiment<select aria-label="Execution experiment" value={experiment} onChange={e => setExperiment(e.target.value)}><option value="original">Original signed transaction</option><option value="signature">Alter a signature byte</option><option value="output">Increase output 1 by 1 satoshi</option><option value="amount">Change this previous amount</option>{data.previousAmounts.length > 1 && <option value="other-amount">Change another input’s previous amount</option>}{path !== 'key' && <><option value="control">Alter the control-block proof</option><option value="leaf">Change the revealed leaf</option></>}{path === 'multisig' && <><option value="order">Reverse the signature slots</option><option value="missing">Remove a co-signer</option></>}{path === 'recovery' && <><option value="early">Try at age 143 blocks</option><option value="sequence">Lower sequence to 143</option></>}{path === 'hashlock' && <option value="secret">Use the wrong secret</option>}</select></label>{path === 'recovery' && <label>Modeled UTXO age · blocks<input aria-label="Modeled UTXO age" value={age} onChange={e => setAge(e.target.value)} inputMode="numeric" /></label>}</div><p>Experiments use a copy and keep the selected signed transaction intact. This input uses {data.signing!.inputs[index].sighashName}; an edit only invalidates a signature when its digest commits to the edited data.</p>
-    {result ? <><div className="execution-instructions" aria-label="Execution instructions"><button onClick={() => {setPosition(0); setPlaying(false);}}>Start</button>{result.steps.map((item, i) => <button key={i} aria-pressed={position === i + 1} className={position === i + 1 ? 'selected' : ''} onClick={() => {setPosition(i + 1); setPlaying(false);}}><small>{item.phase}</small>{item.instruction}</button>)}</div><div className="execution-current" aria-live="polite"><span className="output-kicker">{position} / {result.steps.length}</span><h3>{step ? explanations[step.instruction] ?? step.instruction : 'Begin with an empty stack.'}</h3></div><div className="execution-stacks">{stack('Before', step?.stack_before ?? [])}{stack('After', step?.stack_after ?? [])}</div>{step?.digest && <div className="execution-digest"><h3>BIP341 digest · Schnorr {step.signature_valid ? 'passed' : 'failed'}</h3><code>{step.digest}</code></div>}{done && <div className={`execution-verdict ${result.success ? 'passed' : 'failed'}`} role="status"><strong>{result.success ? 'This Taproot input succeeds' : 'Taproot validation failed'}</strong><p>{result.error ? `${result.error.code}: ${result.error.message}` : path === 'key' ? 'The output-key Schnorr signature verified.' : 'The commitment and selected spending condition passed, with one true final stack item.'}</p></div>}<div className="mining-controls"><button className="secondary-button" disabled={!position} onClick={() => {setPlaying(false); setPosition(p => p - 1);}}>Previous</button><button className="primary-button" disabled={done} onClick={() => {setPlaying(false); setPosition(p => p + 1);}}>Next instruction</button><button className="secondary-button" disabled={done} onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play execution'}</button><button className="text-button" onClick={() => {setPlaying(false); setPosition(result.steps.length);}}>Show result</button></div><details className="mining-details"><summary>Python executed for this experiment</summary><pre>{result.python}</pre></details></> : <p role="status">{runtime.error ?? 'Preparing Taproot validation…'}</p>}
-    <p className="tx-entry-note">Scope: seven Taproot SIGHASH modes, key-path Schnorr verification, and these three fixed c0 leaves. Script operations are grouped into explained checks. No annex, OP_CODESEPARATOR, arbitrary Tapscript or full node policy. UTXO locks, amounts and ages are supplied to the lab; no chain lookup or broadcast occurs.</p>
-  </section>;
+  const { taprootPath, sighashName } = data.signing!.inputs[index];
+  const path = taprootPath!;
+  const input = useMemo<LessonInput>(() => ({ kind: 'execution', publicKey: '', network, compressed: true, execution: { hex, previousScript: data.previousScripts[index], previousScripts: data.previousScripts, amount: data.previousAmounts[index], amounts: data.previousAmounts, spendType: data.spendType, inputIndex: index, experiment, age: /^[0-9]{1,9}$/.test(age) ? Number(age) : -1 } }), [data, hex, network, index, experiment, age]);
+  const result = useExecution(runtime, input);
+  const experiments: Experiment[] = [
+    { id: 'original', label: 'Original signed transaction' }, { id: 'signature', label: 'Alter a signature byte' },
+    { id: 'output', label: 'Increase output 1 by 1 satoshi' }, { id: 'amount', label: 'Change this previous amount' },
+    ...(data.previousAmounts.length > 1 ? [{ id: 'other-amount', label: 'Change another input’s previous amount' }] : []),
+    ...(path !== 'key' ? [{ id: 'control', label: 'Alter the control-block proof' }, { id: 'leaf', label: 'Change the revealed leaf' }] : []),
+    ...(path === 'multisig' ? [{ id: 'order', label: 'Reverse the signature slots' }, { id: 'missing', label: 'Remove a co-signer' }] : []),
+    ...(path === 'recovery' ? [{ id: 'early', label: 'Try at age 143 blocks' }, { id: 'sequence', label: 'Lower sequence to 143' }] : []),
+    ...(path === 'hashlock' ? [{ id: 'secret', label: 'Use the wrong secret' }] : []),
+  ];
+  return <ExecutionWalkthrough runKey={`${index}:${experiment}:${age}`} result={result} error={runtime.error} program={fullProgram({ spendType: data.spendType, path })} path={path} startOption={false}
+    inputs={data.previousScripts.length} inputIndex={index} chooseInput={value => { setIndex(value); setExperiment('original'); }} experiments={experiments} experiment={experiment} chooseExperiment={setExperiment}
+    extraControl={path === 'recovery' && <label>Age of the coin in blocks<input value={age} onChange={event => setAge(event.target.value)} inputMode="numeric" /></label>}
+    explain={step => explanations[step.instruction] ?? step.instruction} mission={missionFor(data.spendType, path)}
+    passed={{ title: 'This Taproot input succeeds', message: path === 'key' ? 'The Schnorr signature verified against the output key. There was no script to run.' : 'The proof matched the output, and the chosen leaf left exactly one true item on the stack.' }}
+    ignoredEdit={`Still valid. This input uses ${sighashName}, and its signature does not cover what you changed.`}
+    detail={step => step.digest && <details className="execution-digest"><summary>BIP341 signature digest · Schnorr check {step.signature_valid ? 'passed' : 'failed'}</summary><code>{step.digest}</code></details>}
+    notes={<>
+      <p>{path === 'key' ? 'The witness has one signature. It is verified directly against the tweaked output key; there is no script to run.' : 'The control block proves that this output commits to the chosen script. Only then do its witness arguments enter Tapscript execution.'}</p>
+      <p>Changes are made to a copy, and the signed transaction you carry into other lessons stays the same. This input uses {sighashName}; an edit only invalidates a signature when its digest commits to the edited data.</p>
+      <p>Scope: seven Taproot SIGHASH modes, key-path Schnorr verification, and these three fixed c0 leaves. Script operations are grouped into explained checks. No annex, OP_CODESEPARATOR, arbitrary Tapscript or full node policy. UTXO locks, amounts and ages are supplied to the lab; no chain lookup or broadcast occurs.</p>
+    </>}
+  />;
 }
