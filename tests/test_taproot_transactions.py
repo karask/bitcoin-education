@@ -55,18 +55,6 @@ class TaprootTests(unittest.TestCase):
         vectors=json.loads((Path(__file__).parent/'fixtures/bip341-wallet-test-vectors.json').read_text())
         for vector in vectors['keyPathSpending']:
             given=vector['given'];tx=Transaction.from_raw(given['rawUnsignedTx'])
-            # Core's object parser normalizes the vector's nonstandard second output.
-            # Preserve the official wire script so SINGLE signs the original bytes.
-            from test_native_transactions import parse_wire
-            class SerializedScript(Script):
-                def __init__(self, raw):
-                    super().__init__([]); self.raw = raw
-                def to_bytes(self):
-                    return self.raw
-            _, _, wire_outputs, _ = parse_wire(bytes.fromhex(given['rawUnsignedTx']))
-            for output, wire in zip(tx.outputs, wire_outputs):
-                assert wire[8] < 253
-                output.script_pubkey = SerializedScript(wire[9:])
             scripts=[Script.from_raw(u['scriptPubKey']) for u in given['utxosSpent']]
             amounts=[u['amountSats'] for u in given['utxosSpent']]
             for item in vector['inputSpending']:

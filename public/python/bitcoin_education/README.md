@@ -126,16 +126,11 @@ Nested supports P2SH-P2WPKH only. It checks a scriptSig containing one pushed
 validation (`SELECT_WITNESS_PROGRAM`, not an opcode). The signature and key
 are loaded from witness and checked by the implied P2PKH script with BIP143.
 `redeem_script` contains the program; `script_code` contains the distinct
-P2PKH-style signing script. The core Script parser normalizes raw pushes, so
-this object trace does not establish byte-level push canonicality.
+P2PKH-style signing script. The trace compares decoded push data and
+does not check byte-level push canonicality.
 
 These are scoped teaching evaluators; other scripts, low-S/NULLFAIL policy,
 full node consensus, and on-chain UTXOs/amounts remain outside their scope.
-
-`bitcoin_education.p2wsh.p2wsh_address_to_script(address)` uses core Bech32 to
-validate the current network, version zero, and 32-byte program. It works around
-the pinned 0.8.7 P2wshAddress constructor dropping its address argument. The
-website's copied construction examples import it explicitly.
 
 ## BIP143 preimage explorer
 

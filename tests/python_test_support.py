@@ -16,8 +16,7 @@ for wheel in json.loads((ROOT / 'public/runtime/manifest.json').read_text())['wh
     with zipfile.ZipFile(ROOT / 'public/runtime' / wheel['path']) as archive:
         archive.extractall(PACKAGES)
 sys.path.insert(0, str(PACKAGES))
-# Same order as the browser worker, so a locally installed SymPy is never used.
-sys.path[:0] = [str(ROOT / 'public/python'), str(ROOT / 'public/python/compat')]
+sys.path.insert(0, str(ROOT / 'public/python'))
 
 
 class NoLibraryLearning(importlib.abc.MetaPathFinder):

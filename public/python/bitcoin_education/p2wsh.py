@@ -70,14 +70,3 @@ def trace_p2wsh_input(transaction, input_index, previous_script_pubkey, amount):
         record('witness', 'LOAD_DUMMY' if index == 0 else 'LOAD_SIGNATURE',
                lambda: stack.append(bytes.fromhex(value)), kind='witness_load')
     return _trace_multisig_script(transaction, input_index, script, required, keys, stack, steps, result, amount)
-
-
-def p2wsh_address_to_script(address):
-    """Decode v0/32-byte addresses with core Bech32 (0.8.7 drops constructor input)."""
-    from bitcoinutils.bech32 import decode
-    from bitcoinutils.constants import NETWORK_SEGWIT_PREFIXES
-    from bitcoinutils.setup import get_network
-    version, program = decode(NETWORK_SEGWIT_PREFIXES[get_network()], address)
-    if version != 0 or program is None or len(program) != 32:
-        raise ValueError('Use a checksummed version-0 address with a 32-byte program for this network.')
-    return Script(['OP_0', bytes(program).hex()])

@@ -1,6 +1,6 @@
 # Educational ownership and model boundaries
 
-The browser runtime uses the published `bitcoin-utils 0.8.7` core library together
+The browser runtime uses the published `bitcoin-utils 0.9.0` core library together
 with this repository's `public/python/bitcoin_education` package. There is no
 runtime dependency on `bitcoinutils.learning`. The original wheel is kept intact;
 tests prohibit importing its former educational package.
@@ -47,14 +47,11 @@ ordered CHECKMULTISIG engine with P2SH, using BIP143 and the supplied amount.
 Nested P2SH-P2WPKH validates the outer HASH160 and single pushed program, then
 uses the P2WPKH witness evaluator on a copy. All SegWit v0 paths require aligned
 witness slots, support six BIP143 modes, and check a single true final item.
-The core raw Script parser normalizes pushes, so the nested object trace does
-not claim byte-level push canonicality or full consensus validation.
+The nested trace compares decoded push data. It does not check byte-level push
+canonicality or claim full consensus validation.
 
-In 0.8.7, `P2wshAddress.__init__` discards both address and witness-program
-arguments. The website's `p2wsh_address_to_script` uses the core Bech32 decoder,
-checks the current network, witness version zero and 32-byte program, then
-constructs the Script. It appears in copied examples and is covered in both
-Python runtimes. Core address generation from a witness script still works.
+The core `P2wshAddress` decodes addresses and checks the current network, witness
+version zero and 32-byte program.
 
 ## Taproot integration
 
@@ -69,10 +66,9 @@ Relative recovery additionally checks supplied UTXO age against block sequence.
 No annex, code separators, arbitrary scripts, upgrade leaf versions or full node
 validation are claimed. Script checks are grouped for presentation.
 
-The official BIP341 signing fixture contains a nonstandard output whose Script
-object is normalized by the pinned raw parser. Tests preserve that original
-wire script before comparing official messages/signatures. Website transaction
-outputs are canonical P2TR scripts and round-trip through the core parser.
+The official BIP341 signing fixture contains a nonstandard output. The core parser
+keeps its original bytes, so tests check the official messages and signatures on
+the parsed transaction directly.
 
 ## Model boundaries
 
@@ -99,21 +95,18 @@ Normal transaction lessons keep their existing output validation. Output byte
 annotations use the actual comparison lengths. `bitcoin_education.comparison`
 provides scenarios and ID experiments composed from the existing signers.
 
-## Workarounds for the pinned library
+## Library gaps
 
-**ECDSA signature encoding.** The bitcoin-utils 0.8.7 `_sign_input` low-S
-conversion pads a negated S integer to 32 bytes. About 1 in 500 signatures then
-has an unnecessary leading zero. That is not strict DER, so BIP66 makes the
-transaction invalid. `bitcoin_education.signatures.canonical_ecdsa_signature`
-re-encodes the same r and s values with `ecdsa.util.sigencode_der`. Every ECDSA
-signing path uses it: the transaction lessons, the comparison lab and Timelocks.
-Its source is part of the displayed Python, so copied examples need no project
-files for signing. No curve math or signature verification is reimplemented.
-`tests/test_signatures.py` covers amounts that trigger the padding for each
-spend type. The lasting fix belongs in the library.
+There are no open workarounds for the pinned library. bitcoin-utils 0.9.0 fixed the
+four problems this file used to list for 0.8.7 and 0.8.8, and the local code for
+them is gone:
 
-**SymPy.** bitcoin-utils imports SymPy only for `sympy.ntheory.sqrt_mod`. The
-browser runtime uses the small `public/python/compat/sympy` module instead,
-which computes the root with one `pow` because the secp256k1 field prime is
-3 modulo 4. The compat folder is on the module path only in the worker and the
-tests. A local `pip install bitcoin-utils` still installs and uses SymPy.
+| Problem in 0.8.7 and 0.8.8 | What the site did before |
+| --- | --- |
+| About 1 in 500 ECDSA signatures had a padded S value, which is not strict DER (BIP66) | Re-encoded every signature |
+| `P2wshAddress` ignored its address and witness-program arguments | Decoded addresses with a local helper |
+| SymPy was required for one modular square root | Shipped a small stand-in for SymPy |
+| The raw Script parser rewrote non-minimal pushes | Restored original bytes in the BIP341 test |
+
+`tests/test_signatures.py` still covers amounts that triggered the padding for each
+spend type, so a regression in a later library version fails the tests.

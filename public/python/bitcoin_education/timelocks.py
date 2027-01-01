@@ -9,7 +9,6 @@ from bitcoinutils.setup import setup
 from bitcoinutils.transactions import Transaction, TxInput, TxOutput, TxWitnessInput
 from ecdsa import SECP256k1, VerifyingKey
 from ecdsa.util import sigdecode_der
-from bitcoin_education.signatures import CANONICAL_SIGNATURE_SOURCE, canonical_ecdsa_signature
 
 THRESHOLD = 500_000_000
 DISABLE = 1 << 31
@@ -67,7 +66,7 @@ def trace_timelocks(request):
                      [TxOutput(99000, destination.to_script_pub_key())],
                      version=version.to_bytes(4, 'little'), locktime=locktime.to_bytes(4, 'little'), has_segwit=True)
     digest = tx.get_transaction_segwit_digest(0, witness_script, 100000)
-    signature = canonical_ecdsa_signature(key.sign_segwit_input(tx, 0, witness_script, 100000))
+    signature = key.sign_segwit_input(tx, 0, witness_script, 100000)
     tx.set_witness(0, TxWitnessInput([signature, witness_script.to_hex()]))
     signature_valid = VerifyingKey.from_string(bytes.fromhex(public_key), curve=SECP256k1).verify_digest(
         bytes.fromhex(signature)[:-1], digest, sigdecode=sigdecode_der)
@@ -123,14 +122,13 @@ def trace_timelocks(request):
 
     code = ("from bitcoinutils.setup import setup\nfrom bitcoinutils.keys import PrivateKey, P2wshAddress\n"
             "from bitcoinutils.script import Script\nfrom bitcoinutils.transactions import Transaction, TxInput, TxOutput, TxWitnessInput\n\n"
-            + CANONICAL_SIGNATURE_SOURCE +
-            f"\nsetup({network!r})\nkey = PrivateKey(secret_exponent=1)\n"
+            f"setup({network!r})\nkey = PrivateKey(secret_exponent=1)\n"
             f"witness_script = Script({tokens!r})\nprevious_script = P2wshAddress(script=witness_script).to_script_pub_key()\n"
             "destination = PrivateKey(secret_exponent=2).get_public_key().get_segwit_address()\n"
             f"tx = Transaction([TxInput({'11' * 32!r}, 0, sequence=({sequence}).to_bytes(4, 'little'))],\n"
             f"    [TxOutput(99000, destination.to_script_pub_key())], version=({version}).to_bytes(4, 'little'),\n"
             f"    locktime=({locktime}).to_bytes(4, 'little'), has_segwit=True)\n"
-            "signature = canonical_ecdsa_signature(key.sign_segwit_input(tx, 0, witness_script, 100000))\n"
+            "signature = key.sign_segwit_input(tx, 0, witness_script, 100000)\n"
             "tx.set_witness(0, TxWitnessInput([signature, witness_script.to_hex()]))\n"
             "print(tx.serialize())\n")
     result = dict(mode=mode, unit=unit, operand=operand, checks=checks, scriptPass=script_pass,
