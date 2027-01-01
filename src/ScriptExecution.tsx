@@ -1,30 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { usePython } from './usePython';
-import type { Network, SpendType } from './types';
-import './execution.css';
+import type { LessonInput, Network, SpendType } from './types';
+import { ExecutionWalkthrough, useExecution, type Experiment } from './ExecutionWalkthrough';
+import { fullProgram, missionFor, requiredSignatures, type PlanItem } from './executionPlan';
 
 const explanations: Record<string, string> = {
-  CHECK_WITNESS_SCRIPT_HASH: 'Compare SHA256 of the last witness item with the previous output’s 32-byte program. This is a witness validation check, not a Script opcode.',
-  SELECT_WITNESS_PROGRAM: 'The single pushed redeem program selects SegWit validation. The outer P2SH check is complete; witness data initializes a fresh stack.',
-  LOAD_DUMMY: 'Load the empty CHECKMULTISIG dummy from witness data. NULLDUMMY requires empty bytes. This data load is not a Script opcode.',
-  LOAD_SIGNATURE: 'Load the signature and its SIGHASH byte from the witness. This initializes stack data; it is not a Script opcode.',
-  LOAD_PUBLIC_KEY: 'Load the public key above the signature from the witness. The implied P2PKH script now operates on this stack.',
-  PUSH_SIGNATURE: 'Push the signature, including its selected SIGHASH byte, onto the stack.',
-  PUSH_PUBLIC_KEY: 'Push the public key above the signature. The stack carries into the locking script.',
-  OP_DUP: 'Duplicate the top item so the public key remains available for signature verification.',
-  OP_HASH160: 'Replace the top item with its SHA-256 then RIPEMD-160 hash. P2SH hashes the revealed redeem script; P2PKH hashes the public key.',
-  OP_0: 'Push empty bytes for the extra dummy item consumed by CHECKMULTISIG. NULLDUMMY requires that item to be empty.',
-  PUSH_REDEEM_SCRIPT: 'Push the serialized redeem script above the signatures. P2SH first checks its hash against the previous output.',
-  PUSH_SCRIPT_HASH: 'Push the redeem-script HASH160 committed to by the previous P2SH output.',
-  OP_EQUAL: 'Compare the revealed redeem-script hash with the committed hash and push true or false. P2SH validation requires true before executing the redeem script.',
-  RESTORE_STACK: 'Restore the stack saved after scriptSig and remove the redeem script. The dummy and signatures now feed the revealed spending rule.',
-  OP_1: 'Push 1: this spending script requires one signature.',
-  OP_2: 'Push 2: this spending script requires two signatures.',
-  OP_3: 'Push 3: in the example spending script this is the total public-key count; at its start it means three signatures are required.',
-  OP_CHECKMULTISIG: 'Read the key and signature counts, match signatures to keys in order, consume the empty dummy, and push true only if every required signature verifies.',
-  OP_EQUALVERIFY: 'Remove and compare the two hashes. A mismatch stops execution here.',
-  OP_CHECKSIG: 'Verify the signature against this transaction’s input digest and the supplied public key. Push true or false.',
+  CHECK_WITNESS_SCRIPT_HASH: 'Compare SHA-256 of the last witness item with the 32 bytes in the lock. This is a witness check, not a Script opcode.',
+  SELECT_WITNESS_PROGRAM: 'The P2SH check is complete. The pushed program now selects SegWit validation, which starts with a fresh stack.',
+  LOAD_DUMMY: 'Load the empty item that CHECKMULTISIG consumes. It must be empty bytes (NULLDUMMY). Loading data is not a Script opcode.',
+  LOAD_SIGNATURE: 'Load a signature and its SIGHASH byte from the witness. Loading data is not a Script opcode.',
+  LOAD_PUBLIC_KEY: 'Load the public key from the witness, on top of the signature. The implied P2PKH script now works on this stack.',
+  PUSH_SIGNATURE: 'Push a signature, including its SIGHASH byte, onto the stack.',
+  PUSH_PUBLIC_KEY: 'Push the public key on top of the signature. Both stay on the stack when the locking script starts.',
+  OP_DUP: 'Copy the public key. One copy gets hashed next, the other is kept for the signature check.',
+  OP_0: 'Push empty bytes: the extra item that CHECKMULTISIG consumes. NULLDUMMY requires it to be empty.',
+  PUSH_REDEEM_SCRIPT: 'Push the redeem script on top of the signatures. P2SH first checks its hash against the lock.',
+  PUSH_PUBLICKEY_HASH: 'Push the public-key hash this spend has to match.',
+  PUSH_SCRIPT_HASH: 'Push the script hash that the lock commits to.',
+  OP_EQUAL: 'Compare the two hashes and push true or false. The redeem script only runs after true.',
+  RESTORE_STACK: 'Go back to the stack from before the hash check, without the redeem script. Its dummy and signatures now feed the revealed rule.',
+  OP_CHECKMULTISIG: 'Read both counts, match the signatures to the keys in order, and consume the empty dummy. Push true only if every required signature matches.',
+  OP_EQUALVERIFY: 'Remove the two hashes and compare them. If they differ, execution stops here.',
+  OP_CHECKSIG: 'Check the signature against this transaction’s digest and the public key. Push true or false.',
 };
+
 export function ScriptExecution({ runtime, hex, scripts, amounts, spendType, network, sighashNames }: {runtime: ReturnType<typeof usePython>; hex: string; scripts: string[]; amounts: number[]; spendType: SpendType; network: Network; sighashNames: string[]}) {
   const wsh = spendType === 'p2wsh';
   const nested = spendType === 'nested';
@@ -32,39 +31,53 @@ export function ScriptExecution({ runtime, hex, scripts, amounts, spendType, net
   const multisig = spendType === 'p2sh' || wsh;
   const [inputIndex, setInputIndex] = useState(0);
   const [experiment, setExperiment] = useState('original');
-  const [position, setPosition] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const { calculate } = runtime;
-  useEffect(() => {
-    setPosition(0); setPlaying(false);
-    calculate({kind: 'execution', publicKey: '', network, compressed: true, execution: {hex, previousScript: scripts[inputIndex], amount: amounts[inputIndex], spendType, inputIndex, experiment}});
-  }, [calculate, hex, scripts, amounts, spendType, network, inputIndex, experiment]);
-  const result = runtime.trace?.execution;
-  const step = result?.steps[position - 1];
-  const done = !!result && position >= result.steps.length;
-  const unsupported = result?.error?.code === 'UNSUPPORTED_SIGHASH';
-  useEffect(() => {
-    if (!playing || !result || done) return;
-    const timer = setTimeout(() => setPosition(p => p + 1), 1300);
-    return () => clearTimeout(timer);
-  }, [playing, result, position, done]);
-  function stack(title: string, values: string[]) {
-    return <section className="execution-stack"><h3>{title}</h3><span className="output-kicker">TOP OF STACK</span><div>{[...values].reverse().map((value, i) => <code key={i}>{value === '' ? '(empty bytes · false)' : value === '01' ? '01 · true' : value}</code>)}{!values.length && <p>Empty stack</p>}</div><small>{values.length} items · raw hexadecimal bytes</small></section>;
+  const input = useMemo<LessonInput>(() => ({ kind: 'execution', publicKey: '', network, compressed: true, execution: { hex, previousScript: scripts[inputIndex], amount: amounts[inputIndex], spendType, inputIndex, experiment } }), [hex, scripts, amounts, spendType, network, inputIndex, experiment]);
+  const result = useExecution(runtime, input);
+  // The required count comes from the revealed script; keep it while the next run is calculated.
+  const required = useRef<number | undefined>(undefined);
+  if (result && multisig) required.current = requiredSignatures(result);
+  const program = fullProgram({ spendType, required: required.current, experiment });
+  const scriptName = wsh ? 'witness' : 'redeem';
+  const mode = sighashNames[inputIndex];
+  const experiments: Experiment[] = [
+    { id: 'original', label: 'Original signed transaction' },
+    { id: 'key', label: multisig ? `Replace a ${scriptName}-script public key` : 'Replace the public key' },
+    { id: 'signature', label: 'Alter a signature byte' },
+    { id: 'output', label: 'Increase output 1 by 1 satoshi' },
+    ...(multisig ? [{ id: 'order', label: 'Reverse signature order' }, { id: 'missing', label: 'Remove a required signature' }, { id: 'dummy', label: 'Use a nonempty dummy' }] : []),
+    ...(nested ? [{ id: 'redeem', label: 'Alter the redeem program' }, { id: 'extra', label: 'Add an extra scriptSig item' }] : []),
+    ...(segwit ? [{ id: 'amount', label: 'Use the wrong previous amount' }] : []),
+  ];
+  function explain({ phase, instruction }: PlanItem) {
+    if (nested && instruction === 'PUSH_REDEEM_SCRIPT') return 'Push the 22-byte P2WPKH witness program. The outer P2SH lock checks its hash first.';
+    if (multisig && instruction === 'PUSH_PUBLIC_KEY') return 'Push a participant’s public key from the spending script. Their order matters to CHECKMULTISIG.';
+    if (instruction === 'OP_HASH160') return phase === 'scriptPubKey' && spendType !== 'p2pkh' ? 'Replace the redeem script with its hash: SHA-256, then RIPEMD-160.' : 'Replace the copy of the public key with its hash: SHA-256, then RIPEMD-160.';
+    if (/^OP_[1-3]$/.test(instruction)) {
+      if (phase === 'scriptSig') return 'Push 1 where the empty dummy item should be.';
+      const number = instruction.slice(3);
+      return number === '3' ? 'Push 3. At the end of this script it is the number of public keys; at the start it would be the number of signatures needed.' : `Push ${number}: this spending rule needs ${number === '1' ? 'one signature' : 'two signatures'}.`;
+    }
+    return explanations[instruction] ?? instruction;
   }
-  return <section className="panel execution-lesson">
-    <p>{wsh ? 'The previous output commits to SHA256 of the witness script. Validation checks that commitment, loads the empty dummy and signatures from witness, then executes the revealed multisig rule. BIP143 uses the witness script as scriptCode and commits to the previous amount. The native scriptSig is empty.' : nested ? 'The scriptSig pushes only the P2WPKH witness program. Its HASH160 must satisfy the outer P2SH lock. That program then selects SegWit validation: load the witness signature and public key, check the key hash, and verify the BIP143 signature using the previous amount.' : segwit ? 'Each input starts with its signature and public key loaded from the witness. The previous output’s version-0 witness program selects an implied P2PKH script, which checks the public-key hash and verifies the BIP143 signature using the previous amount. The scriptSig stays empty.' : multisig ? 'Each input first runs its push-only scriptSig and the previous P2SH locking script to check the redeem-script hash. P2SH validation then restores the saved stack without the script and executes the revealed multisig rule. Signatures use the redeem script as scriptCode for the legacy digest.' : 'Each input runs its own unlocking script followed by the previous output’s locking script.'} Receiving nodes also perform these checks during transaction and block validation.</p>
-    <div className="mining-controls"><label>Input<select aria-label="Execution input" value={inputIndex} onChange={e => setInputIndex(Number(e.target.value))}>{scripts.map((_, i) => <option key={i} value={i}>Input {i + 1}</option>)}</select></label><label>Experiment<select aria-label="Execution experiment" value={experiment} onChange={e => setExperiment(e.target.value)}><option value="original">Original signed transaction</option><option value="key">{multisig ? `Replace a ${wsh ? 'witness' : 'redeem'}-script public key` : 'Replace the public key'}</option><option value="signature">Alter a signature byte</option><option value="output">Increase output 1 by 1 satoshi</option>{multisig && <><option value="order">Reverse signature order</option><option value="missing">Remove a required signature</option><option value="dummy">Use a nonempty dummy</option></>}{nested && <><option value="redeem">Alter the redeem program</option><option value="extra">Add an extra scriptSig item</option></>}{segwit && <option value="amount">Use the wrong previous amount</option>}</select></label></div>
-    <p>Experiments use a separate copy of the selected signed transaction. They do not re-sign it or change the transaction carried into other lessons.</p>
-    <p>Input {inputIndex + 1} was signed with {sighashNames[inputIndex]}. An output edit changes verification only when that output is committed by the selected mode. {segwit ? 'The current input’s previous amount is committed in all six supported modes.' : multisig ? 'P2SH uses legacy signing: previous amounts are not committed. Reversing signatures tests key order; for a one-signature rule it leaves the order unchanged.' : 'Legacy signing does not commit to previous amounts.'}</p>
-    {result ? <>{multisig && !wsh && <div className="execution-context"><div><span>PREVIOUS P2SH LOCK · HASH160 COMMITMENT</span><code>{scripts[inputIndex]}</code></div><div><span>REVEALED REDEEM SCRIPT · {result.required ?? '?'} OF 3</span><code>{result.redeem_script}</code></div></div>}{nested && <div className="execution-context"><div><span>OUTER P2SH LOCK</span><code>{scripts[inputIndex]}</code></div><div><span>REDEEM WITNESS PROGRAM</span><code>{result.redeem_script}</code></div></div>}{segwit && <div className="execution-context"><div><span>{wsh ? 'WITNESS PROGRAM · SHA256 SCRIPT COMMITMENT' : 'WITNESS PROGRAM · PUBLIC-KEY HASH'}</span><code>{result.witness_program}</code></div><div><span>{wsh ? `WITNESS SCRIPT · ${result.required ?? '?'} OF 3 · scriptCode` : 'IMPLIED P2PKH scriptCode'}</span><code>{result.script_code}</code></div><div><span>SUPPLIED PREVIOUS AMOUNT</span><strong>{result.amount?.toLocaleString()} sats</strong></div></div>}
-    <div className="execution-instructions" aria-label="Execution instructions"><button onClick={() => {setPosition(0); setPlaying(false);}} aria-pressed={position === 0}>Start · empty stack</button>{result.steps.map((item, i) => <button key={i} className={position === i + 1 ? 'selected' : ''} aria-pressed={position === i + 1} onClick={() => {setPosition(i + 1); setPlaying(false);}}><small>{item.kind === 'witness_load' ? 'witness · load data' : item.phase}</small>{item.instruction.startsWith('OP_') || item.instruction.startsWith('PUSH_') || item.instruction.startsWith('LOAD_') || item.instruction.startsWith('CHECK_') || item.instruction.startsWith('SELECT_') || item.instruction === 'RESTORE_STACK' ? item.instruction : 'PUSH_PUBLICKEY_HASH'}</button>)}</div>
-    <div className="execution-current" aria-live="polite"><span className="output-kicker">{step?.phase ?? 'READY'} · {position} / {result.steps.length}</span><h2>{step ? nested && step.instruction === 'PUSH_REDEEM_SCRIPT' ? 'Push the 22-byte P2WPKH witness program. The outer P2SH lock checks its HASH160 before witness validation.' : multisig && step.instruction === 'PUSH_PUBLIC_KEY' ? 'Push a participant’s public key from the spending script. CHECKMULTISIG uses these keys in their committed order.' : explanations[step.instruction] ?? 'Push the public-key hash committed to by the previous output.' : 'Begin with an empty stack.'}</h2></div>
-    <div className="execution-stacks">{stack('Before instruction', step?.stack_before ?? [])}{stack('After instruction', step?.stack_after ?? [])}</div>
-    {step?.digest && <div className="execution-digest"><h3>{segwit ? 'BIP143' : 'Transaction'} signature digest · {result.sighash ?? sighashNames[inputIndex]}</h3><code>{step.digest}</code><p>ECDSA signature verification: {step.signature_valid ? 'passed' : 'failed'}</p></div>}
-    {step?.checks && <div className="execution-digest"><h3>CHECKMULTISIG · signature matching</h3><p>Each signature searches forward through the remaining spending-script public keys. An unused key can be skipped; keys cannot be revisited.</p><table><thead><tr><th>Signature</th><th>Public key</th><th>Result</th></tr></thead><tbody>{step.checks.map((check, i) => <tr key={i}><td>{check.signature}</td><td>{check.publicKey}</td><td>{check.valid ? 'Matched' : 'No match'}</td></tr>)}</tbody></table></div>}
-    {done && <div className={`execution-verdict ${result.success ? 'passed' : unsupported ? 'unsupported' : 'failed'}`} role="status"><strong>{result.success ? `This input’s ${wsh ? 'P2WSH multisig witness' : nested ? 'P2SH-P2WPKH witness' : segwit ? 'P2WPKH witness' : multisig ? 'P2SH multisig rule' : 'P2PKH script'} succeeds` : unsupported ? 'This evaluator cannot check that SIGHASH mode yet' : 'Script execution failed'}</strong><p>{result.error ? `${result.error.code}: ${result.error.message}` : segwit ? 'The final stack contains exactly one item: 01 (true). The clean-stack check passes.' : multisig ? 'The redeem-script hash matched, the required signatures verified in key order, and the dummy was empty. The final stack contains 01 (true).' : 'The final stack contains 01 (true).'}</p></div>}
-    <div className="mining-controls"><button className="secondary-button" disabled={position === 0} onClick={() => {setPlaying(false); setPosition(p => p - 1);}}>Previous</button><button className="primary-button" disabled={done} onClick={() => {setPlaying(false); setPosition(p => p + 1);}}>Next instruction</button><button className="secondary-button" disabled={done} onClick={() => setPlaying(!playing)}>{playing && !done ? 'Pause' : 'Play execution'}</button><button className="text-button" onClick={() => {setPosition(0); setPlaying(false);}}>Restart walkthrough</button></div>
-    <details className="mining-details"><summary>Python executed for this experiment</summary><p>The bitcoin_education helper is included with this project. To run this example locally, add public/python to your Python module path.</p><pre>{result.python}</pre></details></> : <p role="status">{runtime.error ?? 'Preparing the execution trace…'}</p>}
-    <p>Scope: {wsh ? 'native P2WSH with canonical compressed-key 1, 2, or 3-of-3 multisig, exactly the required signatures, NULLDUMMY, a single true final item, and six BIP143 modes. Other witness scripts, low-S and NULLFAIL policy checks are outside this evaluator.' : nested ? 'P2SH-P2WPKH with one pushed 22-byte redeem program, a compressed public key, and six BIP143 modes. The core Script parser normalizes pushes; this object-based trace does not establish raw-byte canonicality. Other nested programs, low-S and NULLFAIL policy checks are outside this evaluator.' : segwit ? 'native P2WPKH with ALL, NONE, SINGLE, and their ANYONECANPAY variants. Compressed keys are this tracer’s scope and default-policy restriction, not an unconditional consensus requirement. It does not enforce low-S or NULLFAIL policy.' : multisig ? 'legacy P2SH with a canonical 1, 2, or 3-of-3 compressed-key multisig script, exactly the required signatures, NULLDUMMY, and all six exposed legacy SIGHASH modes. Other redeem scripts and low-S policy checks are outside this evaluator.' : 'standard legacy P2PKH with ALL, NONE, SINGLE, and their ANYONECANPAY variants. SINGLE needs an output at the same index as the input.'} This does not establish that a UTXO exists or is unspent, confirm the supplied amount against the chain, or validate the whole transaction, locktime, or all node policies.</p>
-  </section>;
+  return <ExecutionWalkthrough runKey={`${inputIndex}:${experiment}`} result={result} error={runtime.error} program={program} startOption={nested}
+    inputs={scripts.length} inputIndex={inputIndex} chooseInput={setInputIndex} experiments={experiments} experiment={experiment} chooseExperiment={setExperiment}
+    explain={explain} mission={missionFor(spendType)}
+    passed={{ title: `This input’s ${wsh ? 'P2WSH multisig witness' : nested ? 'P2SH-P2WPKH witness' : segwit ? 'P2WPKH witness' : multisig ? 'P2SH multisig rule' : 'P2PKH script'} succeeds`, message: segwit ? 'Exactly one item is left on the stack, and it is true. The clean-stack check passes.' : multisig ? 'The redeem script matched its hash, the signatures matched in key order, and the dummy was empty. True is left on the stack.' : 'True is left on the stack, so this input may spend its coin.' }}
+    ignoredEdit={`Still valid. This input was signed with ${mode}${experiment === 'output' ? ', which does not cover the output you changed.' : ', and your change did not affect anything it checks.'}`}
+    detail={(step, run) => <>
+      {step.digest && <details className="execution-digest"><summary>{segwit ? 'BIP143' : 'Transaction'} signature digest · {run.sighash ?? mode} · ECDSA check {step.signature_valid ? 'passed' : 'failed'}</summary><code>{step.digest}</code></details>}
+      {!!step.checks?.length && <div className="execution-digest"><h3>CHECKMULTISIG · signature matching</h3><p>Each signature searches forward through the remaining public keys. An unused key can be skipped; keys cannot be revisited.</p><table><thead><tr><th>Signature</th><th>Public key</th><th>Result</th></tr></thead><tbody>{step.checks.map((check, i) => <tr key={i}><td>{check.signature}</td><td>{check.publicKey}</td><td>{check.valid ? 'Matched' : 'No match'}</td></tr>)}</tbody></table></div>}
+    </>}
+    notes={<>
+      <p>{wsh ? 'The previous output commits to SHA256 of the witness script. Validation checks that commitment, loads the empty dummy and signatures from witness, then executes the revealed multisig rule. BIP143 uses the witness script as scriptCode and commits to the previous amount. The native scriptSig is empty.' : nested ? 'The scriptSig pushes only the P2WPKH witness program. Its HASH160 must satisfy the outer P2SH lock. That program then selects SegWit validation: load the witness signature and public key, check the key hash, and verify the BIP143 signature using the previous amount.' : segwit ? 'Each input starts with its signature and public key loaded from the witness. The previous output’s version-0 witness program selects an implied P2PKH script, which checks the public-key hash and verifies the BIP143 signature using the previous amount. The scriptSig stays empty.' : multisig ? 'Each input first runs its push-only scriptSig and the previous P2SH locking script to check the redeem-script hash. P2SH validation then restores the saved stack without the script and executes the revealed multisig rule. Signatures use the redeem script as scriptCode for the legacy digest.' : 'Each input runs its own unlocking script followed by the previous output’s locking script.'} Receiving nodes also perform these checks during transaction and block validation.</p>
+      <p>Changes are made to a separate copy of the signed transaction. The copy is not signed again, and the transaction you carry into other lessons stays the same.</p>
+      <p>Input {inputIndex + 1} was signed with {mode}. An output edit only matters when that mode commits to the output. {segwit ? 'The current input’s previous amount is committed in all six supported modes.' : multisig ? 'P2SH uses legacy signing: previous amounts are not committed. Reversing signatures tests key order; for a one-signature rule it leaves the order unchanged.' : 'Legacy signing does not commit to previous amounts.'}</p>
+      <p>Scope: {wsh ? 'native P2WSH with canonical compressed-key 1, 2, or 3-of-3 multisig, exactly the required signatures, NULLDUMMY, a single true final item, and six BIP143 modes. Other witness scripts, low-S and NULLFAIL policy checks are outside this evaluator.' : nested ? 'P2SH-P2WPKH with one pushed 22-byte redeem program, a compressed public key, and six BIP143 modes. The core Script parser normalizes pushes; this object-based trace does not establish raw-byte canonicality. Other nested programs, low-S and NULLFAIL policy checks are outside this evaluator.' : segwit ? 'native P2WPKH with ALL, NONE, SINGLE, and their ANYONECANPAY variants. Compressed keys are this tracer’s scope and default-policy restriction, not an unconditional consensus requirement. It does not enforce low-S or NULLFAIL policy.' : multisig ? 'legacy P2SH with a canonical 1, 2, or 3-of-3 compressed-key multisig script, exactly the required signatures, NULLDUMMY, and all six exposed legacy SIGHASH modes. Other redeem scripts and low-S policy checks are outside this evaluator.' : 'standard legacy P2PKH with ALL, NONE, SINGLE, and their ANYONECANPAY variants. SINGLE needs an output at the same index as the input.'} This does not establish that a UTXO exists or is unspent, confirm the supplied amount against the chain, or validate the whole transaction, locktime, or all node policies.</p>
+    </>}
+    context={result && <div className="execution-context">
+      {segwit && !nested ? null : <div><span>{spendType === 'p2pkh' ? 'PREVIOUS P2PKH LOCK' : multisig ? 'PREVIOUS P2SH LOCK · HASH160 COMMITMENT' : 'OUTER P2SH LOCK'}</span><code>{scripts[inputIndex]}</code></div>}
+      {(spendType === 'p2sh' || nested) && <div><span>{nested ? 'REDEEM WITNESS PROGRAM' : `REVEALED REDEEM SCRIPT · ${result.required ?? '?'} OF 3`}</span><code>{result.redeem_script}</code></div>}
+      {segwit && <><div><span>{wsh ? 'WITNESS PROGRAM · SHA256 SCRIPT COMMITMENT' : 'WITNESS PROGRAM · PUBLIC-KEY HASH'}</span><code>{result.witness_program}</code></div><div><span>{wsh ? `WITNESS SCRIPT · ${result.required ?? '?'} OF 3 · scriptCode` : 'IMPLIED P2PKH scriptCode'}</span><code>{result.script_code}</code></div><div><span>SUPPLIED PREVIOUS AMOUNT</span><strong>{result.amount?.toLocaleString()} sats</strong></div></>}
+    </div>}
+  />;
 }
