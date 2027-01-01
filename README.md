@@ -95,9 +95,7 @@ and shows the committed fields and actual library digest. Taproot adds DEFAULT. 
 the exact signing preimage. The native explorer shows
 ordered BIP143 byte fields, the three component hashes and their serialized
 inputs, and which components are zero by the selected SIGHASH rule.
-Every ECDSA signature is re-encoded as strict DER (BIP66) by `canonical_ecdsa_signature`,
-because the pinned library sometimes adds a zero byte that nodes reject. The helper
-is part of the displayed Python.
+The library returns every ECDSA signature as strict DER (BIP66), and the tests check it.
 Each 32-byte hex key must match its supplied previous lock. The public example
 uses scalar 1; use disposable learning keys, never funded wallet keys. Keys stay
 in memory and appear in the displayed/copied Python. Legacy supports both SEC
@@ -148,7 +146,7 @@ actual TXID/WTXID, signed bytes (including witnesses), virtual size, assumed
 starting UTXOs, and explicitly modeled validation. Connections are assumed to
 have negotiated BIP339 wtxidrelay; inv/getdata use MSG_WTX. No real network broadcast takes place, and the
 transaction stays unconfirmed there. Block construction uses `bitcoin-utils`
-0.8.7 transaction objects with local `bitcoin_education` helpers to select
+0.9.0 transaction objects with local `bitcoin_education` helpers to select
 transactions by virtual-byte fee rate, build a BIP34 coinbase with subsidy and
 assumed fees, and trace every transaction Merkle pair. When selected entries
 contain witness data, the candidate also builds a separate WTXID tree with a
@@ -228,10 +226,8 @@ scoped; the object-based nested trace does not establish raw push canonicality.
 Independent tests cover wire bytes, preimages, ECDSA, IDs/weight, all signer
 subsets, input alignment, clean stacks, omission, and both Merkle commitments.
 
-The pinned core `P2wshAddress` constructor ignores its `address` argument.
-The local `p2wsh_address_to_script` uses the core Bech32 decoder with explicit
-network/version/32-byte checks. Copied Python includes this helper; the library
-wheel remains intact. See [model boundaries](LIBRARY_GAPS.md).
+Addresses are decoded by the core address classes, which check the network,
+witness version and program length. See [model boundaries](LIBRARY_GAPS.md).
 
 ## Taproot transaction examples
 
@@ -275,8 +271,6 @@ independent tagged leaf/root hashes, all co-signer subsets, timelock boundaries,
 invalid signature encodings, all SIGHASH scopes, copied Python, and both runtime
 implementations through candidate witness commitments and mining.
 The official fixture is from [BIP341 wallet test vectors](https://github.com/bitcoin/bips/blob/master/bip-0341/wallet-test-vectors.json).
-The pinned core parser normalizes a nonstandard output script in that fixture;
-the reference test preserves its exact wire bytes before checking SINGLE.
 
 ## Start locally
 
@@ -376,15 +370,10 @@ The interface includes links to the relevant BIPs for each lesson.
 | Component | Version |
 | --- | --- |
 | Pyodide | 314.0.7 |
-| bitcoin-utils | 0.8.7 |
+| bitcoin-utils | 0.9.0 |
 | base58check | 1.0.2 |
 | ecdsa | 0.19.2 |
 | six | 1.17.0 |
-
-bitcoin-utils also declares SymPy, but uses it only for one modular square root.
-`public/python/compat/sympy` provides that function, so the browser does not download
-SymPy and mpmath. If a library update imports anything else from SymPy, both test
-suites fail with an import error.
 
 `scripts/prepare_runtime.py` copies Pyodide from the pinned npm package and
 downloads universal wheels from PyPI. It checks published SHA-256 digests and

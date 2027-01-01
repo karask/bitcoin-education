@@ -27,8 +27,7 @@ if not PACKAGES.exists():
     except OSError:
         shutil.rmtree(unpacked)
 sys.path.insert(0, str(PACKAGES))
-# Same order as the browser worker, so a locally installed SymPy is never used.
-sys.path[:0] = [str(ROOT / 'public/python'), str(ROOT / 'public/python/compat')]
+sys.path.insert(0, str(ROOT / 'public/python'))
 
 
 class NoLibraryLearning(importlib.abc.MetaPathFinder):

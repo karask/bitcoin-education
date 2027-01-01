@@ -540,11 +540,7 @@ def trace_transaction(request, common_outputs=False):
 
     def address_script(address, label):
         try:
-            if wsh:
-                from bitcoin_education.p2wsh import p2wsh_address_to_script
-                script = p2wsh_address_to_script(address)
-            else:
-                script = address_type(address=address).to_script_pub_key()
+            script = address_type(address=address).to_script_pub_key()
             if len(script.to_bytes()) != script_size_expected:
                 raise ValueError('Invalid public-key-hash script length')
             return script
@@ -556,12 +552,9 @@ def trace_transaction(request, common_outputs=False):
                 f'setup({network!r})')
     namespace = {}
     exec(preamble, namespace)
-    if wsh:
-        preamble += '\nfrom bitcoin_education.p2wsh import p2wsh_address_to_script'
-        exec('from bitcoin_education.p2wsh import p2wsh_address_to_script', namespace)
 
     def address_code(address):
-        return f'p2wsh_address_to_script({address!r})' if wsh else f'{address_class}(address={address!r}).to_script_pub_key()'
+        return f'{address_class}(address={address!r}).to_script_pub_key()'
 
     snippets, previous_scripts, script_codes, amounts, out_amounts = [], [], [], [], []
     seen = set()
@@ -641,7 +634,6 @@ def trace_transaction(request, common_outputs=False):
     signing_codes = []
     if request.get('signTransaction') is True:
         from bitcoinutils.keys import PrivateKey
-        from bitcoin_education.signatures import CANONICAL_SIGNATURE_SOURCE
         # Validate all keys and their SEC encoding against the supplied previous locks.
         # No custom cryptography: derivation, hashing, signing, scripts and IDs use the library.
         keys = []
@@ -690,8 +682,7 @@ def trace_transaction(request, common_outputs=False):
             keys.append((key_hex, compressed))
         signing = dict(unsignedHex=namespace['raw_hex'], unsignedBytes=len(bytes.fromhex(namespace['raw_hex'])),
                        unsignedTxid=namespace['tx'].get_txid(), inputs=[])
-        signing_setup = ('from bitcoinutils.keys import PrivateKey\nfrom bitcoinutils.constants import SIGHASH_ALL, SIGHASH_NONE, SIGHASH_SINGLE, SIGHASH_ANYONECANPAY\n\n'
-                         + CANONICAL_SIGNATURE_SOURCE)
+        signing_setup = ('from bitcoinutils.keys import PrivateKey\nfrom bitcoinutils.constants import SIGHASH_ALL, SIGHASH_NONE, SIGHASH_SINGLE, SIGHASH_ANYONECANPAY')
         preamble += '\n' + signing_setup
         exec(signing_setup, namespace)
         for i, key_data in enumerate(keys):
@@ -710,7 +701,7 @@ def trace_transaction(request, common_outputs=False):
                         + f'digest_{i} = {digest_call}\n'
                         f'signer_keys_{i} = [PrivateKey.from_bytes(bytes.fromhex(value)) for value in {[value for _, value in key_data]!r}]\n'
                         f'public_keys_{i} = [key.get_public_key().to_hex(compressed=True) for key in signer_keys_{i}]\n'
-                        f'signatures_{i} = [canonical_ecdsa_signature({signature_call}) for key in signer_keys_{i}]\n'
+                        f'signatures_{i} = [{signature_call} for key in signer_keys_{i}]\n'
                         + placement)
                 exec(code, namespace)
                 signing_codes.append(code)
@@ -725,7 +716,7 @@ def trace_transaction(request, common_outputs=False):
                     f'public_key_{i} = key_{i}.get_public_key().to_hex(compressed={compressed!r})\n'
                     f'assert key_{i}.get_public_key().get_address(compressed={compressed!r}).to_script_pub_key().to_hex() == previous_script_{i}.to_hex()\n'
                     f'digest_{i} = tx.get_transaction_digest({i}, previous_script_{i}, {mode_code})\n'
-                    f'signature_{i} = canonical_ecdsa_signature(key_{i}.sign_input(tx, {i}, previous_script_{i}, {mode_code}))\n'
+                    f'signature_{i} = key_{i}.sign_input(tx, {i}, previous_script_{i}, {mode_code})\n'
                     f'tx.inputs[{i}].script_sig = Script([signature_{i}, public_key_{i}])')
             if native or nested:
                 expected_lock_code = (f'P2shAddress(script=key_{i}.get_public_key().get_segwit_address().to_script_pub_key()).to_script_pub_key()' if nested else
@@ -735,7 +726,7 @@ def trace_transaction(request, common_outputs=False):
                         f'assert {expected_lock_code}.to_hex() == previous_script_{i}.to_hex()\n'
                         f'tx.has_segwit = True\n'
                         f'digest_{i} = tx.get_transaction_segwit_digest({i}, script_code_{i}, previous_amount_{i}, {mode_code})\n'
-                        f'signature_{i} = canonical_ecdsa_signature(key_{i}.sign_segwit_input(tx, {i}, script_code_{i}, previous_amount_{i}, {mode_code}))\n'
+                        f'signature_{i} = key_{i}.sign_segwit_input(tx, {i}, script_code_{i}, previous_amount_{i}, {mode_code})\n'
                         f'tx.set_witness({i}, TxWitnessInput([signature_{i}, public_key_{i}]))'
                         + (f'\ntx.inputs[{i}].script_sig = Script([key_{i}.get_public_key().get_segwit_address().to_script_pub_key().to_hex()])' if nested else ''))
             exec(code, namespace)

@@ -1,6 +1,6 @@
-"""Strict DER checks for every ECDSA spend, using amounts that expose the core padding bug.
+"""Strict DER checks for every ECDSA spend, using amounts that exposed a padding bug.
 
-Without re-encoding, bitcoin-utils 0.8.7 returns a non-minimal S value for each case below.
+bitcoin-utils 0.8.8 and earlier return a non-minimal S value for each case below; 0.9.0 fixed it.
 """
 import contextlib
 import io
@@ -13,7 +13,6 @@ from test_p2sh_transactions import request as p2sh_request
 from test_signing import signed_request
 from test_timelocks import request as timelock_request
 from test_witness_journeys import request as witness_request
-from bitcoin_education.signatures import canonical_ecdsa_signature
 
 CASES = [
     ('p2pkh', signed_request, 38403),
@@ -91,12 +90,9 @@ class SignatureEncodingTests(unittest.TestCase):
         for request in (signed_request(), dict(native_request(), signTransaction=True), p2sh_request()):
             self.assertNotIn('bitcoin_education', trace(request)['transaction']['python'])
 
-    def test_reencoding_only_removes_padding(self):
-        padded = '3008020200ff0202007f01'
-        self.assertFalse(strict_der(padded))
-        self.assertEqual(canonical_ecdsa_signature(padded), '3007020200ff02017f01')
-        valid = '3007020200ff02017f83'
-        self.assertEqual(canonical_ecdsa_signature(valid), valid)
+    def test_strict_der_check_rejects_padded_s(self):
+        self.assertFalse(strict_der('3008020200ff0202007f01'))
+        self.assertTrue(strict_der('3007020200ff02017f01'))
 
 
 if __name__ == '__main__':

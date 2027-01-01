@@ -222,12 +222,16 @@ class TestP2wpkhTrace(unittest.TestCase):
         self.tx.has_segwit = False
         self.assert_failure(self.trace(), "INVALID_WITNESS")
 
-    def test_missing_mixed_transaction_slots_are_not_guessed(self):
+    def test_parsed_mixed_transaction_keeps_empty_witness_slots(self):
         tx, script, amount = vector_transaction()
         self.assertTrue(trace_p2wpkh_input(tx, 1, script, amount)["success"])
         parsed = Transaction.from_raw(tx.to_hex())
-        # The current core parser drops the first input's empty witness.
-        self.assert_failure(trace_p2wpkh_input(parsed, 1, script, amount), "WITNESS_COUNT_MISMATCH")
+        self.assertTrue(trace_p2wpkh_input(parsed, 1, script, amount)["success"])
+
+    def test_missing_mixed_transaction_slots_are_not_guessed(self):
+        tx, script, amount = vector_transaction()
+        del tx.witnesses[0]
+        self.assert_failure(trace_p2wpkh_input(tx, 1, script, amount), "WITNESS_COUNT_MISMATCH")
 
 
 if __name__ == "__main__":

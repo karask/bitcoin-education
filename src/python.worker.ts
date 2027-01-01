@@ -51,8 +51,7 @@ async function initialize() {
     py.FS.mkdirTree(destination.slice(0, destination.lastIndexOf('/')));
     py.FS.writeFile(destination, await (await checkedFetch(new URL(`python/${file}`, appBase).href)).text());
   }
-  // compat holds a small replacement for SymPy, which bitcoin-utils imports for one function.
-  py.runPython("import sys; sys.path[:0] = ['/app', '/app/compat']");
+  py.runPython("import sys; sys.path.insert(0, '/app')");
   const adapter = py.pyimport('lesson_adapter');
   reply({ type: 'status', status: { state: 'ready', message: 'Python is running in your browser', progress: 100 } });
   return adapter;

@@ -11,9 +11,9 @@ from bitcoin_education.p2wpkh import trace_p2wpkh_input
 def trace_nested_p2wpkh_input(transaction, input_index, previous_script_pubkey, amount):
     """Validate the single pushed witness program, then trace its P2WPKH witness.
 
-    This evaluator operates on core Script/Transaction objects, whose raw parser
-    normalizes data pushes; it does not establish raw-byte canonicality or full
-    node consensus/policy. Other P2SH witness programs are outside its scope.
+    This evaluator operates on core Script/Transaction objects, and compares
+    decoded push data; it does not check raw push canonicality or full node
+    consensus/policy. Other P2SH witness programs are outside its scope.
     """
     stack, steps = [], []
     metadata = dict(script_type='nested', sighash=None, clean_stack=False)

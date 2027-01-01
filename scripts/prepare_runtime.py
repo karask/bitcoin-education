@@ -8,7 +8,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / 'public' / 'runtime'
 PACKAGES = {
-    'bitcoin-utils': '0.8.7',
+    'bitcoin-utils': '0.9.0',
     'base58check': '1.0.2',
     'ecdsa': '0.19.2',
     'six': '1.17.0',

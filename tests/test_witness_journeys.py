@@ -17,7 +17,6 @@ from bitcoinutils.script import Script
 from bitcoinutils.setup import setup
 from bitcoinutils.transactions import Transaction
 from bitcoin_education import trace_p2wsh_input, trace_nested_p2wpkh_input
-from bitcoin_education.p2wsh import p2wsh_address_to_script
 from ecdsa.util import sigdecode_der
 
 
@@ -203,11 +202,11 @@ class WitnessJourneyTests(unittest.TestCase):
         from bitcoinutils.bech32 import encode
         setup('mainnet')
         address=request()['transaction']['inputs'][0]['source']
-        script=p2wsh_address_to_script(address)
+        script=P2wshAddress(address=address).to_script_pub_key()
         self.assertEqual(len(script.to_bytes()),34)
-        self.assertEqual(p2wsh_address_to_script(address.upper()).to_hex(),script.to_hex())
+        self.assertEqual(P2wshAddress(address=address.upper()).to_script_pub_key().to_hex(),script.to_hex())
         for invalid in (encode('bc',0,bytes(20)), encode('bc',1,bytes(32)), encode('tb',0,bytes(32)),address[:-1]+'q'):
-            with self.assertRaises(ValueError):p2wsh_address_to_script(invalid)
+            with self.assertRaises((ValueError,TypeError)):P2wshAddress(address=invalid).to_script_pub_key()
 
     def test_script_key_order_and_amount_metadata(self):
         req=request(signers=(1,2));row=req['transaction']['inputs'][0]
