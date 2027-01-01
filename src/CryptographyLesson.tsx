@@ -56,13 +56,15 @@ function Playback({ current, count, select, label }: { current: number; count: n
   </div>;
 }
 
-function CurvePlot({ P = null, Q = null, result = null, onSelect }: { P?: ToyPoint; Q?: ToyPoint; result?: ToyPoint; onSelect?: (point: ToyPoint) => void }) {
+// An omitted result stays off the plot; an explicit null is the point at infinity.
+function CurvePlot({ P = null, Q = null, result, labels, onSelect }: { P?: ToyPoint; Q?: ToyPoint; result?: ToyPoint; labels?: { P?: string; Q?: string; result?: string }; onSelect?: (point: ToyPoint) => void }) {
+  const names = { P: 'P', Q: 'Q', result: 'Result', ...labels };
   const position = (point: { x: number; y: number }) => ({ x: 32 + point.x * 19, y: 338 - point.y * 19 });
   return <div className="crypto-plot-wrap"><svg viewBox="0 0 370 375" className="crypto-plot" role="img" aria-label="Discrete points satisfying y squared equals x cubed plus 2x plus 2 modulo 17. Highlighted points are listed below.">
     {Array.from({ length: 17 }, (_, i) => <g key={i}><line x1="32" x2="336" y1={338 - i * 19} y2={338 - i * 19} className="crypto-grid-line" /><line y1="34" y2="338" x1={32 + i * 19} x2={32 + i * 19} className="crypto-grid-line" />{i % 4 === 0 && <><text x={32 + i * 19} y="355" textAnchor="middle">{i}</text><text x="21" y={342 - i * 19} textAnchor="end">{i}</text></>}</g>)}
     <text x="347" y="355">x</text><text x="17" y="24">y</text>
-    {POINTS.map(point => { if (!point) return null; const pos = position(point); const active = samePoint(point, result) ? 'sum' : samePoint(point, P) ? 'first' : samePoint(point, Q) ? 'second' : ''; return <circle key={pointLabel(point)} cx={pos.x} cy={pos.y} r={active ? 7 : 4} className={`crypto-curve-point ${active}`}><title>{pointLabel(point)}{active ? ` · ${active === 'sum' ? 'result' : active === 'first' ? 'P' : 'Q'}` : ''}</title></circle>; })}
-  </svg><div className="crypto-plot-legend">{P && <span className="first">P: {pointLabel(P)}</span>}{Q && <span className="second">Q: {pointLabel(Q)}</span>}<span className="sum">Result: {pointLabel(result)}</span></div><div className="crypto-plot-caption">18 finite points + 𝒪 = 19 group elements. Only these dots satisfy the equation.</div>{onSelect && <label className="crypto-control">Select a curve point (plot coordinates)<select value={pointLabel(P ?? null)} onChange={event => onSelect(POINTS.find(point => pointLabel(point) === event.target.value) ?? null)}><option value="𝒪">𝒪 · point at infinity</option>{POINTS.map(point => <option key={pointLabel(point)} value={pointLabel(point)}>{pointLabel(point)}</option>)}</select></label>}</div>;
+    {POINTS.map(point => { if (!point) return null; const pos = position(point); const active = samePoint(point, result ?? null) ? 'sum' : samePoint(point, P) ? 'first' : samePoint(point, Q) ? 'second' : ''; return <circle key={pointLabel(point)} cx={pos.x} cy={pos.y} r={active ? 7 : 4} className={`crypto-curve-point ${active}`}><title>{pointLabel(point)}{active ? ` · ${active === 'sum' ? names.result : active === 'first' ? names.P : names.Q}` : ''}</title></circle>; })}
+  </svg><div className="crypto-plot-legend">{P && <span className="first">{names.P}: {pointLabel(P)}</span>}{Q && <span className="second">{names.Q}: {pointLabel(Q)}</span>}{result !== undefined && <span className="sum">{names.result}: {pointLabel(result)}</span>}</div><div className="crypto-plot-caption">18 finite points + 𝒪 = 19 group elements. Only these dots satisfy the equation.</div>{onSelect && <label className="crypto-control">Select a curve point (plot coordinates)<select value={pointLabel(P ?? null)} onChange={event => onSelect(POINTS.find(point => pointLabel(point) === event.target.value) ?? null)}><option value="𝒪">𝒪 · point at infinity</option>{POINTS.map(point => <option key={pointLabel(point)} value={pointLabel(point)}>{pointLabel(point)}</option>)}</select></label>}</div>;
 }
 
 function SetExplorer() {
@@ -197,7 +199,7 @@ function PublicKeys({ d }: { d: number }) {
     </Card>
     <Card number="02" title="Use binary to do fewer additions">
       <p>Our numbers lesson introduced binary. Read d’s bits from left to right, starting at 𝒪. For each bit, double the accumulator; if the bit is 1, add G. This follows the recurrence “new count = 2 × old count + bit.”</p>
-      <div className="crypto-two-col"><CurvePlot P={row.before} Q={TOY.G} result={row.result} /><div>
+      <div className="crypto-two-col"><CurvePlot P={row.before} Q={TOY.G} result={row.result} labels={{ P: 'Before', Q: 'G', result: 'After this bit' }} /><div>
         <div className="crypto-bit-buttons" role="group" aria-label="Private scalar binary digits">{rows.map((item, i) => <button className={i === current ? 'chosen' : ''} key={i} onClick={() => setCurrent(i)} aria-pressed={i === current}>{item.bit}<small>bit {i + 1}</small></button>)}</div>
         <Formula>d = {d} = {d.toString(2)}₂<br />Before: {pointLabel(row.before)}<br />Double: {pointLabel(row.doubled)}<br />{row.bit === '1' ? `Add G: ${pointLabel(row.result)}` : `Bit 0: keep ${pointLabel(row.result)}`}</Formula>
         <Playback current={Math.min(current, rows.length - 1)} count={rows.length} select={setCurrent} label="double-and-add" />
@@ -222,6 +224,10 @@ function EcdsaLesson({ d }: { d: number }) {
   const differenceInverse = inverse(signature.s - second.s, 19);
   const recoveredK = signature.valid && second.valid && differenceInverse !== null ? mod((z - secondZ) * differenceInverse, 19) : null;
   const recoveredD = recoveredK === null ? null : mod((signature.s * recoveredK - z) * inverse(signature.r, 19)!, 19);
+  const verifying = step === 4;
+  const unusable = !signature.valid && (step >= 3 || (step === 2 && signature.r === 0));
+  const [solved, setSolved] = useState(0);
+  useEffect(() => { setSolved(0); }, [d, z, k]);
   const signSteps = [
     { title: 'Start with a digest integer', formula: `z = ${z}`, text: 'A hash maps message bytes to a fixed-size digest. Here you supply a small digest integer directly, to make the equations readable. The Bitcoin-scale lab below computes SHA-256 of a learning message.' },
     { title: 'Construct the nonce point', formula: `k = ${k}\nR = kG = ${pointLabel(signature.R)}`, text: 'k is a signing nonce: a nonzero scalar modulo n. It is distinct from the private key d. Use the same generator and scalar multiplication used to construct Q.' },
@@ -235,7 +241,7 @@ function EcdsaLesson({ d }: { d: number }) {
       <p><strong>ECDSA</strong> means Elliptic Curve Digital Signature Algorithm. A signature proves authorization by a key for a particular digest; it does not encrypt the message. Bitcoin uses ECDSA for legacy and SegWit v0 spends. Taproot uses Schnorr, which is outside this new mathematical lesson.</p>
       <div className="crypto-inline-controls"><label className="crypto-control">Toy digest z: {z}<input type="range" min="0" max="18" value={z} onChange={event => setZ(+event.target.value)} /></label><label className="crypto-control">Public teaching nonce k: {k}<input type="range" min="1" max="18" value={k} onChange={event => setK(+event.target.value)} /></label></div>
       <div className="crypto-step-buttons" role="group" aria-label="ECDSA mathematical steps">{signSteps.map((item, i) => <button key={i} className={step === i ? 'chosen' : ''} onClick={() => setStep(i)} aria-pressed={step === i}>{i + 1}. {item.title}</button>)}</div>
-      <div className="crypto-two-col"><div aria-live="polite"><h3>{signSteps[step].title}</h3><p>{signSteps[step].text}</p><Formula>{signSteps[step].formula}</Formula><Playback current={step} count={5} select={setStep} label="ECDSA equations" /><p className={`crypto-status ${signature.valid ? 'pass' : 'fail'}`}>{signature.valid ? `Signature (${signature.r}, ${signature.s}) verifies with Q.` : 'This nonce/digest combination produces a zero signature component. Try another k.'}</p></div><CurvePlot P={Q} result={step >= 4 ? verification.V : signature.R} /></div>
+      <div className="crypto-two-col"><div aria-live="polite"><h3>{signSteps[step].title}</h3><p>{signSteps[step].text}</p><Formula>{signSteps[step].formula}</Formula><Playback current={step} count={5} select={setStep} label="ECDSA equations" />{unusable ? <p className="crypto-status fail">This nonce/digest combination produces a zero signature component. Try another k.</p> : verifying && signature.valid && <p className="crypto-status pass">Signature ({signature.r}, {signature.s}) verifies with Q.</p>}</div><CurvePlot P={Q} result={step === 0 ? undefined : verifying ? verification.V : signature.R} labels={{ P: 'Q', result: verifying ? 'V' : 'R' }} /></div>
       <p>For our small curve, z is already a chosen integer. For a general ECDSA curve, z is obtained from the leftmost bits of a digest, up to the bit length of n. For secp256k1 with SHA-256, all 256 digest bits are used; subsequent scalar equations reduce modulo n.</p>
     </Card>
     <Card number="02" title="Why verification reconstructs the nonce point">
@@ -247,7 +253,14 @@ function EcdsaLesson({ d }: { d: number }) {
     <Card number="03" title="Reuse a nonce and the private scalar becomes solvable">
       <p>Sign two different digest integers with the same k. The point R and scalar r stay the same; subtract the signature equations to eliminate rd. This exposes k, then d, through the modular inverses you learned.</p>
       <Formula>(z₁, s₁) = ({z}, {signature.s}) &nbsp; · &nbsp; (z₂, s₂) = ({secondZ}, {second.s})<br />k = (z₁ − z₂)(s₁ − s₂)⁻¹ mod n<br />d = (s₁k − z₁)r⁻¹ mod n</Formula>
-      {recoveredK === null ? <p>This pair includes an unusable signature. Change k or z to obtain two nonzero signatures for the demonstration.</p> : <p className="crypto-status fail" aria-live="polite">Recovered k = {recoveredK} and d = {recoveredD}, matching your selected private scalar.</p>}
+      {recoveredK === null ? <p>This pair includes an unusable signature. Change k or z to obtain two nonzero signatures for the demonstration.</p> : <>
+        <p>An observer knows both pairs and r = {signature.r}, but not k or d. Use the two equations to find them, on paper if you like, then check each step.</p>
+        <div className="crypto-solve" aria-live="polite">
+          {solved > 0 && <Formula>k = ({z} − {secondZ}) × ({signature.s} − {second.s})⁻¹ mod 19<br />  = {mod(z - secondZ, 19)} × {differenceInverse} mod 19 = {recoveredK}</Formula>}
+          {solved > 1 && <><Formula>d = ({signature.s} × {recoveredK} − {z}) × {signature.r}⁻¹ mod 19<br />  = {mod(signature.s * recoveredK - z, 19)} × {inverse(signature.r, 19)} mod 19 = {recoveredD}</Formula><p className="crypto-status fail">Recovered k = {recoveredK} and d = {recoveredD}. That is your private scalar, found from public data alone.</p></>}
+          {solved < 2 && <button className="secondary-button" onClick={() => setSolved(solved + 1)}>{solved ? 'Now solve for d' : 'Solve for k'}<ArrowRight size={15} /></button>}
+        </div>
+      </>}
       <p>RFC 6979 derives a nonce deterministically from the private scalar and digest with a cryptographic procedure. It avoids reliance on fresh random sampling for each signature; it does not mean using a fixed nonce for different digests. The real example uses the pinned library’s RFC 6979 implementation.</p>
       <p>The displayed teaching equations use raw s values. Low-S-normalized signatures may require trying the corresponding sign choices in a nonce-reuse analysis.</p>
     </Card>
